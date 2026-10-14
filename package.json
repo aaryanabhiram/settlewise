@@ -1,0 +1,13 @@
+{
+  "name": "settlewise",
+  "version": "0.1.0",
+  "description": "Group expense splitting and settlement: integer-paise money and split engine.",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.js\""
+  }
+}
