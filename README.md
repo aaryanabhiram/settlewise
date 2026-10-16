@@ -2,7 +2,7 @@
 
 A group-expense and settlement application for the MERN stack (MongoDB, Express, React, Node.js).
 
-The project is being built from the inside out. The first piece is the part that must be exactly right: money arithmetic and the rules for dividing an expense between people. It has no server, database or user interface yet.
+The project is being built from the inside out. The first pieces are the parts that must be exactly right: money arithmetic, the rules for dividing an expense between people, and the calculation of who is owed what. There is no server, database or user interface yet.
 
 ## Status
 
@@ -11,7 +11,8 @@ The project is being built from the inside out. The first piece is the part that
 | Money as integer paise: parsing, validation, formatting | Done |
 | Equal split with deterministic remainder handling | Done |
 | Exact (unequal) split with sum validation | Done |
-| Net balances, debt simplification | Not started |
+| Net balances from expenses | Done |
+| Debt simplification | Not started |
 | Groups, expenses, settlements, API, database | Not started |
 | React client | Not started |
 | AI-assisted expense categorization | Not started |
@@ -35,16 +36,25 @@ This uses Node's built-in test runner (`node --test`).
 ```js
 import { parseRupeesToPaise, formatPaise } from "./src/money.js";
 import { splitEqually, splitByExact } from "./src/splits.js";
+import { calculateNetBalances } from "./src/balances.js";
 
-const total = parseRupeesToPaise("100.00");              // 10000
-splitEqually(total, ["asha", "bela", "chirag"]);
-// [ { memberId: "asha",   amountPaise: 3334 },
-//   { memberId: "bela",   amountPaise: 3333 },
-//   { memberId: "chirag", amountPaise: 3333 } ]
+const total = parseRupeesToPaise("90.00");               // 9000
+const shares = splitEqually(total, ["alice", "bob", "charlie"]);
+// [ { memberId: "alice",   amountPaise: 3000 },
+//   { memberId: "bob",     amountPaise: 3000 },
+//   { memberId: "charlie", amountPaise: 3000 } ]
+
+calculateNetBalances(
+  ["alice", "bob", "charlie"],
+  [{ payerId: "alice", totalPaise: total, shares }]
+);
+// [ { memberId: "alice",   balancePaise:  6000 },    positive: is owed money
+//   { memberId: "bob",     balancePaise: -3000 },    negative: owes money
+//   { memberId: "charlie", balancePaise: -3000 } ]
 
 splitByExact(1000, [
-  { memberId: "asha", amountPaise: 700 },
-  { memberId: "bela", amountPaise: 300 },
+  { memberId: "alice", amountPaise: 700 },
+  { memberId: "bob", amountPaise: 300 },
 ]);
 
 formatPaise(1250);                                       // "₹12.50"
@@ -53,10 +63,11 @@ formatPaise(1250);                                       // "₹12.50"
 ## Layout
 
 ```
-src/money.js     parse, validate and format paise
-src/splits.js    equal and exact splits
-test/            tests (node:test), plus a small seeded random generator
-docs/            design notes
+src/money.js      parse, validate and format paise
+src/splits.js     equal and exact splits
+src/balances.js   net balance of each member from a list of expenses
+test/             tests (node:test), plus a small seeded random generator
+docs/             design notes
 ```
 
-See [docs/money-and-splits.md](docs/money-and-splits.md) for the accepted formats, the remainder rule, the error behaviour and the known limitations.
+Design notes: [money and splits](docs/money-and-splits.md) (accepted formats, remainder rule, limitations) and [net balances](docs/net-balances.md) (sign convention, rules, why balances sum to zero, limitations).

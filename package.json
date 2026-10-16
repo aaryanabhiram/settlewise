@@ -1,7 +1,7 @@
 {
   "name": "settlewise",
-  "version": "0.1.0",
-  "description": "Group expense splitting and settlement: integer-paise money and split engine.",
+  "version": "0.2.0",
+  "description": "Group expense splitting and settlement: integer-paise money, splits and net balances.",
   "private": true,
   "type": "module",
   "engines": {
