@@ -94,7 +94,7 @@ The check is applied after each credit or debit, in the order above (credit firs
 ## Known limitations
 
 - A single currency (INR) and one flat list of members; there are no groups, dates, or categories at this level.
-- The module only adds up expenses. It does not record payments between members or suggest who should pay whom.
+- The module only adds up expenses. It does not record payments between members; suggesting who should pay whom is the job of [debt-simplification.md](debt-simplification.md).
 - Member and expense data must already have the documented shape; nothing is parsed from text here.
 - Zero-value expenses are accepted; callers that want to forbid them must check first.
 - Errors are free-text messages, not codes.

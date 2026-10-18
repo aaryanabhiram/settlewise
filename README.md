@@ -2,7 +2,7 @@
 
 A group-expense and settlement application for the MERN stack (MongoDB, Express, React, Node.js).
 
-The project is being built from the inside out. The first pieces are the parts that must be exactly right: money arithmetic, the rules for dividing an expense between people, and the calculation of who is owed what. There is no server, database or user interface yet.
+The project is being built from the inside out. The first pieces are the parts that must be exactly right: money arithmetic, the rules for dividing an expense between people, the calculation of who is owed what, and a short list of payments that settles everyone. There is no server, database or user interface yet.
 
 ## Status
 
@@ -12,7 +12,7 @@ The project is being built from the inside out. The first pieces are the parts t
 | Equal split with deterministic remainder handling | Done |
 | Exact (unequal) split with sum validation | Done |
 | Net balances from expenses | Done |
-| Debt simplification | Not started |
+| Debt simplification (greedy; not always the fewest payments) | Done |
 | Groups, expenses, settlements, API, database | Not started |
 | React client | Not started |
 | AI-assisted expense categorization | Not started |
@@ -37,6 +37,7 @@ This uses Node's built-in test runner (`node --test`).
 import { parseRupeesToPaise, formatPaise } from "./src/money.js";
 import { splitEqually, splitByExact } from "./src/splits.js";
 import { calculateNetBalances } from "./src/balances.js";
+import { simplifyDebts } from "./src/simplify.js";
 
 const total = parseRupeesToPaise("90.00");               // 9000
 const shares = splitEqually(total, ["alice", "bob", "charlie"]);
@@ -52,6 +53,14 @@ calculateNetBalances(
 //   { memberId: "bob",     balancePaise: -3000 },    negative: owes money
 //   { memberId: "charlie", balancePaise: -3000 } ]
 
+simplifyDebts([
+  { memberId: "alice", balancePaise: 6000 },
+  { memberId: "bob", balancePaise: -3000 },
+  { memberId: "charlie", balancePaise: -3000 },
+]);
+// [ { fromMemberId: "bob",     toMemberId: "alice", amountPaise: 3000 },
+//   { fromMemberId: "charlie", toMemberId: "alice", amountPaise: 3000 } ]
+
 splitByExact(1000, [
   { memberId: "alice", amountPaise: 700 },
   { memberId: "bob", amountPaise: 300 },
@@ -66,8 +75,9 @@ formatPaise(1250);                                       // "₹12.50"
 src/money.js      parse, validate and format paise
 src/splits.js     equal and exact splits
 src/balances.js   net balance of each member from a list of expenses
-test/             tests (node:test), plus a small seeded random generator
+src/simplify.js   payments that settle a set of net balances
+test/             tests (node:test), a small seeded random generator, and a brute-force helper used to check payment counts
 docs/             design notes
 ```
 
-Design notes: [money and splits](docs/money-and-splits.md) (accepted formats, remainder rule, limitations) and [net balances](docs/net-balances.md) (sign convention, rules, why balances sum to zero, limitations).
+Design notes: [money and splits](docs/money-and-splits.md) (accepted formats, remainder rule, limitations), [net balances](docs/net-balances.md) (sign convention, rules, why balances sum to zero, limitations) and [debt simplification](docs/debt-simplification.md) (the greedy method, its guarantees and its limits).
