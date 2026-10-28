@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { normalizeName, nameKeyOf, MAX_NAME_LENGTH } from "../src/names.js";
+import { normalizeName, normalizeDescription, nameKeyOf, MAX_NAME_LENGTH, MAX_DESCRIPTION_LENGTH } from "../src/names.js";
 import { AppError, ErrorCode } from "../src/errors.js";
 import { makeRandom } from "./prng.js";
 
@@ -61,6 +61,16 @@ test("normalizeName rejects control characters inside a name", () => {
   for (const value of ["a\nb", "a\tb", "a\u0000b", "a\u001bb", "a\u007fb"]) {
     assertInvalid(() => normalizeName(value, "name"), /control characters/);
   }
+});
+
+test("normalizeDescription follows the same rules with a longer limit of 100", () => {
+  assert.equal(normalizeDescription("  Dinner at Lakeside  ", "description"), "Dinner at Lakeside");
+  assert.equal(normalizeDescription("a".repeat(MAX_DESCRIPTION_LENGTH), "description").length, MAX_DESCRIPTION_LENGTH);
+  assert.equal(normalizeDescription("a".repeat(MAX_NAME_LENGTH + 1), "description").length, MAX_NAME_LENGTH + 1);
+  assertInvalid(() => normalizeDescription("a".repeat(MAX_DESCRIPTION_LENGTH + 1), "description"), /description must be at most 100 characters/);
+  assertInvalid(() => normalizeDescription("   ", "description"), /description must not be empty/);
+  assertInvalid(() => normalizeDescription(7, "description"), /description must be a string/);
+  assertInvalid(() => normalizeDescription("a\tb", "description"), /control characters/);
 });
 
 test("nameKeyOf lower-cases, so names that differ only by capitals match", () => {

@@ -8,18 +8,15 @@
 
 import { Group } from "./groupModel.js";
 import { AppError, ErrorCode } from "../errors.js";
+import { checkId } from "./ids.js";
 import { normalizeName, nameKeyOf } from "../names.js";
 
 export const MAX_MEMBERS_PER_GROUP = 50;
 export const MAX_GROUPS_PER_LIST = 100;
 const DEFAULT_GROUPS_PER_LIST = 20;
 
-const OBJECT_ID_TEXT = /^[0-9a-f]{24}$/i;
-
 function checkGroupId(groupId) {
-  if (typeof groupId !== "string" || !OBJECT_ID_TEXT.test(groupId)) {
-    throw new AppError(ErrorCode.INVALID_INPUT, "group id must be a 24-character hex string");
-  }
+  checkId(groupId, "group id");
 }
 
 // Turns a stored group (from .toObject() or .lean()) into the plain shape above.
