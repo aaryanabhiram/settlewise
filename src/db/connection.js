@@ -12,3 +12,8 @@ export async function connectToDatabase(uri) {
 export async function disconnectFromDatabase() {
   await mongoose.disconnect();
 }
+
+// True while the connection is open and usable (Mongoose state 1 = "connected").
+export function isDatabaseConnected() {
+  return mongoose.connection.readyState === 1;
+}

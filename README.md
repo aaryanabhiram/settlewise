@@ -2,7 +2,7 @@
 
 A group-expense and settlement application for the MERN stack (MongoDB, Express, React, Node.js).
 
-The project is being built from the inside out. The first pieces are the parts that must be exactly right: money arithmetic, the rules for dividing an expense between people, the calculation of who is owed what, and a short list of payments that settles everyone. On top of that sits the storage layer in MongoDB: groups and their members, expenses that keep their edit history, settlements, and balances worked out from what is stored. There is no HTTP server or user interface yet.
+The project is being built from the inside out. The first pieces are the parts that must be exactly right: money arithmetic, the rules for dividing an expense between people, the calculation of who is owed what, and a short list of payments that settles everyone. On top of that sits the storage layer in MongoDB: groups and their members, expenses that keep their edit history, settlements, and balances worked out from what is stored. A JSON HTTP API (Express) exposes all of it. There is no user interface yet.
 
 ## Status
 
@@ -15,7 +15,7 @@ The project is being built from the inside out. The first pieces are the parts t
 | Debt simplification (greedy; not always the fewest payments) | Done |
 | Groups and members stored in MongoDB | Done |
 | Expenses with versioned edits and history, settlements, balances from stored data | Done |
-| HTTP API | Not started |
+| HTTP API (Express 5) with error mapping and runnable server | Done |
 | React client | Not started |
 | AI-assisted expense categorization | Not started |
 | Deployment | Not started |
@@ -23,8 +23,21 @@ The project is being built from the inside out. The first pieces are the parts t
 ## Requirements
 
 - Node.js 22 or newer. Developed and tested on Node.js 24.11.1 with npm 11.6.2; other versions have not been tested.
-- Dependencies: [Mongoose](https://mongoosejs.com/) (runtime) and [mongodb-memory-server](https://github.com/typegoose/mongodb-memory-server) (tests only).
+- Dependencies: [Express](https://expressjs.com/) 5 (the HTTP layer) and [Mongoose](https://mongoosejs.com/) (the database layer), both at runtime; [mongodb-memory-server](https://github.com/typegoose/mongodb-memory-server) for tests only. Versions are pinned exactly in `package.json`, and `package-lock.json` records every installed package.
 - The database tests start a real MongoDB server (version 7.0.14, pinned in `package.json`). `npm install` downloads that server once (the download is about 600 MB; the extracted server kept in the cache is about 60 MB) into `.cache/mongodb-binaries` in your home folder, where every project that uses it shares it. Set `MONGOMS_DOWNLOAD_DIR` to use another folder. No separate MongoDB installation is needed.
+
+## Running the server
+
+```bash
+npm install
+MONGODB_URI="mongodb://127.0.0.1:27017/expenses" npm start
+```
+
+This needs a MongoDB server to connect to. By default it listens on `http://127.0.0.1:3000` (this computer only); see [the API notes](docs/http-api.md) for `PORT`, `HOST`, the endpoints and the error format. There is no authentication yet.
+
+```bash
+curl -X POST http://127.0.0.1:3000/groups \n  -H "Content-Type: application/json" \n  -d '{"name":"Goa trip","memberNames":["Asha","Bela"]}'
+```
 
 ## Running the tests
 
@@ -33,7 +46,7 @@ npm install
 npm test
 ```
 
-This uses Node's built-in test runner (`node --test`). The money, split, balance and simplification tests are pure and need no database.
+This uses Node's built-in test runner (`node --test`). The money, split, balance, simplification, configuration and request-parsing tests are pure and need no database. The storage and HTTP tests start their own throwaway MongoDB server and, for the HTTP tests, the real API on a free port.
 
 ## Using the code
 
@@ -127,8 +140,15 @@ src/db/expenseRepository.js  create, read, list, edit and void expenses
 src/db/settlementModel.js  how a settlement is stored
 src/db/settlementRepository.js  record, list and void settlements
 src/db/groupBalances.js balances and suggested payments from stored data
-test/                   tests (node:test), a seeded random generator, a brute-force helper used to check payment counts, and a helper that starts a test database
+src/api/app.js          builds the Express application
+src/api/routes.js       the endpoints
+src/api/requestParsing.js  reading the JSON body and query parameters
+src/api/errorHandling.js   turning errors into HTTP responses
+src/config.js          settings read from the environment
+src/startServer.js     connect to the database and start listening
+src/server.js          the program started by npm start
+test/                   tests (node:test), a seeded random generator, a brute-force helper used to check payment counts, and helpers that start a test database and a test server
 docs/                   design notes
 ```
 
-Design notes: [money and splits](docs/money-and-splits.md) (accepted formats, remainder rule, limitations), [net balances](docs/net-balances.md) (sign convention, rules, why balances sum to zero, limitations), [debt simplification](docs/debt-simplification.md) (the greedy method, its guarantees and its limits), [groups and members](docs/persistence.md) (data model, rules, errors, the atomic add, limitations) and [expenses, settlements and stored balances](docs/expenses-and-settlements.md) (versioned edits and history, voiding, settlements, how balances are derived, limitations).
+Design notes: [money and splits](docs/money-and-splits.md) (accepted formats, remainder rule, limitations), [net balances](docs/net-balances.md) (sign convention, rules, why balances sum to zero, limitations), [debt simplification](docs/debt-simplification.md) (the greedy method, its guarantees and its limits), [groups and members](docs/persistence.md) (data model, rules, errors, the atomic add, limitations), [expenses, settlements and stored balances](docs/expenses-and-settlements.md) (versioned edits and history, voiding, settlements, how balances are derived, limitations) and the [HTTP API](docs/http-api.md) (running it, endpoints, error format, limitations).

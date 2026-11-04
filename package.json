@@ -1,7 +1,7 @@
 {
   "name": "settlewise",
-  "version": "0.5.0",
-  "description": "Group expense splitting and settlement: integer-paise money, splits, net balances, debt simplification and stored groups, expenses with edit history, settlements and balances.",
+  "version": "0.6.0",
+  "description": "Group expense splitting and settlement: integer-paise money, splits, net balances, debt simplification, MongoDB-backed groups, expenses and settlements, and an HTTP API.",
   "private": true,
   "type": "module",
   "engines": {
@@ -13,9 +13,11 @@
     }
   },
   "scripts": {
+    "start": "node src/server.js",
     "test": "node --test \"test/*.test.js\""
   },
   "dependencies": {
+    "express": "5.2.1",
     "mongoose": "9.11.2"
   },
   "devDependencies": {
