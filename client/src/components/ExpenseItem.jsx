@@ -1,0 +1,102 @@
+// One expense in the list, with its actions: edit, see history, void.
+//
+// Editing and voiding both tell the API which version the user was looking at
+// (`expense.version`). If somebody else changed the expense meanwhile, the API answers
+// "conflict" and nothing is overwritten.
+
+import { useState } from "react";
+import { useApi } from "../ApiContext.js";
+import { useAction } from "../hooks/useAction.js";
+import { useLoad } from "../hooks/useLoad.js";
+import { formFromExpense } from "../lib/forms.js";
+import { formatPaise } from "../lib/money.js";
+import ConfirmButton from "./ConfirmButton.jsx";
+import ErrorBanner from "./ErrorBanner.jsx";
+import ExpenseForm from "./ExpenseForm.jsx";
+import LoadState from "./LoadState.jsx";
+
+function History({ expenseId, nameOf }) {
+  const api = useApi();
+  const load = useLoad(() => api.getExpense(expenseId), [api, expenseId]);
+  return (
+    <LoadState load={load}>
+      {(expense) =>
+        expense.history.length === 0 ? (
+          <p className="hint">This expense has not been changed.</p>
+        ) : (
+          <ol className="history" aria-label="Earlier versions">
+            {expense.history.map((old) => (
+              <li key={old.version}>
+                Version {old.version}: {old.description}, {formatPaise(old.totalPaise)}, paid by {nameOf(old.payerId)} (replaced{" "}
+                {new Date(old.replacedAt).toLocaleString()})
+              </li>
+            ))}
+          </ol>
+        )
+      }
+    </LoadState>
+  );
+}
+
+export default function ExpenseItem({ expense, group, refresh }) {
+  const api = useApi();
+  const voidAction = useAction();
+  const [mode, setMode] = useState("view"); // "view" | "editing"
+  const [showHistory, setShowHistory] = useState(false);
+
+  const nameOf = (id) => group.members.find((member) => member.id === id)?.name ?? "someone";
+
+  async function saveEdit(payload) {
+    await api.updateExpense(expense.id, expense.version, payload);
+    setMode("view");
+    refresh();
+  }
+
+  async function voidIt() {
+    const result = await voidAction.run(() => api.voidExpense(expense.id, expense.version));
+    if (result.ok) refresh();
+  }
+
+  if (mode === "editing") {
+    return (
+      <li>
+        <ExpenseForm
+          members={group.members}
+          initialForm={formFromExpense(expense, group.members)}
+          submitLabel="Save changes"
+          onSubmit={saveEdit}
+          onCancel={() => setMode("view")}
+          onReload={() => {
+            setMode("view");
+            refresh();
+          }}
+        />
+      </li>
+    );
+  }
+
+  return (
+    <li className={expense.voided ? "voided" : ""}>
+      <div>
+        <strong>{expense.description}</strong> — {formatPaise(expense.totalPaise)}, paid by {nameOf(expense.payerId)}
+        {expense.voided && <span className="tag"> voided</span>}
+      </div>
+      <div className="hint">
+        {expense.shares.map((share) => `${nameOf(share.memberId)} ${formatPaise(share.amountPaise)}`).join(", ")} · version {expense.version}
+      </div>
+      <div className="actions">
+        {!expense.voided && (
+          <button type="button" onClick={() => setMode("editing")}>
+            Edit
+          </button>
+        )}
+        <button type="button" onClick={() => setShowHistory(!showHistory)}>
+          {showHistory ? "Hide history" : "History"}
+        </button>
+        {!expense.voided && <ConfirmButton label="Void" confirmLabel="Yes, void it" onConfirm={voidIt} disabled={voidAction.busy} />}
+      </div>
+      <ErrorBanner error={voidAction.error} />
+      {showHistory && <History expenseId={expense.id} nameOf={nameOf} />}
+    </li>
+  );
+}

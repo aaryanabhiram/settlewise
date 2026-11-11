@@ -1,0 +1,59 @@
+// One group: balances and suggested payments, expenses, recorded payments, members.
+//
+// Everything on the screen comes from one load (five requests sent together). After any
+// change the whole screen is loaded again, so all the numbers always agree with each other.
+
+import { useState } from "react";
+import { useApi } from "../ApiContext.js";
+import { useLoad } from "../hooks/useLoad.js";
+import { HOME_LINK } from "../router.js";
+import BalancesPanel from "../components/BalancesPanel.jsx";
+import ExpensesPanel from "../components/ExpensesPanel.jsx";
+import LoadState from "../components/LoadState.jsx";
+import MembersPanel from "../components/MembersPanel.jsx";
+import SettlementsPanel from "../components/SettlementsPanel.jsx";
+
+// The most the API returns in one list.
+const LIST_LIMIT = 200;
+
+async function loadGroupScreen(api, groupId, showVoided) {
+  const [group, balances, payments, expenses, settlements] = await Promise.all([
+    api.getGroup(groupId),
+    api.getBalances(groupId),
+    api.getSuggestedPayments(groupId),
+    api.listExpenses(groupId, { limit: LIST_LIMIT, includeVoided: showVoided }),
+    api.listSettlements(groupId, { limit: LIST_LIMIT }),
+  ]);
+  return { group, balances, payments, expenses, settlements };
+}
+
+export default function GroupPage({ groupId }) {
+  const api = useApi();
+  const [showVoided, setShowVoided] = useState(false);
+  const screen = useLoad(() => loadGroupScreen(api, groupId, showVoided), [api, groupId, showVoided]);
+
+  return (
+    <section>
+      <p>
+        <a href={HOME_LINK}>← All groups</a>
+      </p>
+      <LoadState load={screen}>
+        {({ group, balances, payments, expenses, settlements }) => (
+          <div>
+            <h2>{group.name}</h2>
+            <BalancesPanel group={group} balances={balances} payments={payments} refresh={screen.reload} />
+            <ExpensesPanel
+              group={group}
+              expenses={expenses}
+              showVoided={showVoided}
+              onShowVoidedChange={setShowVoided}
+              refresh={screen.reload}
+            />
+            <SettlementsPanel group={group} settlements={settlements} refresh={screen.reload} />
+            <MembersPanel group={group} refresh={screen.reload} />
+          </div>
+        )}
+      </LoadState>
+    </section>
+  );
+}

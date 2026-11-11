@@ -1,0 +1,72 @@
+// The first screen: the existing groups, and a form to start a new one.
+
+import { useId, useState } from "react";
+import { useApi } from "../ApiContext.js";
+import { useAction } from "../hooks/useAction.js";
+import { useLoad } from "../hooks/useLoad.js";
+import { parseMemberNames } from "../lib/forms.js";
+import { goTo, groupLink } from "../router.js";
+import ErrorBanner from "../components/ErrorBanner.jsx";
+import LoadState from "../components/LoadState.jsx";
+
+function CreateGroupForm() {
+  const api = useApi();
+  const uid = useId();
+  const [name, setName] = useState("");
+  const [membersText, setMembersText] = useState("");
+  const action = useAction();
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    const result = await action.run(() => api.createGroup(name, parseMemberNames(membersText)));
+    if (result.ok) {
+      goTo(groupLink(result.value.id));
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="card" aria-label="Start a new group">
+      <h3>Start a new group</h3>
+      <div className="field">
+        <label htmlFor={`${uid}-name`}>Group name</label>
+        <input id={`${uid}-name`} value={name} onChange={(event) => setName(event.target.value)} maxLength={60} />
+      </div>
+      <div className="field">
+        <label htmlFor={`${uid}-members`}>Members (one per line, or separated by commas)</label>
+        <textarea id={`${uid}-members`} value={membersText} rows={4} onChange={(event) => setMembersText(event.target.value)} />
+      </div>
+      <ErrorBanner error={action.error} />
+      <button type="submit" disabled={action.busy}>
+        {action.busy ? "Creating…" : "Create group"}
+      </button>
+    </form>
+  );
+}
+
+export default function GroupsPage() {
+  const api = useApi();
+  const groups = useLoad(() => api.listGroups(), [api]);
+
+  return (
+    <section>
+      <h2>Your groups</h2>
+      <LoadState load={groups}>
+        {(list) =>
+          list.length === 0 ? (
+            <p className="hint">No groups yet. Start one below.</p>
+          ) : (
+            <ul className="list" aria-label="Groups">
+              {list.map((group) => (
+                <li key={group.id}>
+                  <a href={groupLink(group.id)}>{group.name}</a>{" "}
+                  <span className="hint">{group.members.map((member) => member.name).join(", ")}</span>
+                </li>
+              ))}
+            </ul>
+          )
+        }
+      </LoadState>
+      <CreateGroupForm />
+    </section>
+  );
+}

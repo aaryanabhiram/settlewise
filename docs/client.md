@@ -1,0 +1,88 @@
+# Web client
+
+A single-page web app, written with React, for the HTTP API described in [http-api.md](http-api.md). It lives in `client/` and is a separate npm package with its own `package.json` and lockfile.
+
+## Running it
+
+Start the API, then the client in a second terminal:
+
+```bash
+# terminal 1, from the project root
+MONGODB_URI="mongodb://127.0.0.1:27017/expenses" npm start
+
+# terminal 2
+cd client
+npm install
+npm run dev
+```
+
+Open <http://127.0.0.1:5173>.
+
+| Command (in `client/`) | What it does |
+|---|---|
+| `npm run dev` | Development server on port 5173 with live reload. |
+| `npm run build` | Production build into `client/dist/` (static files). |
+| `npm run preview` | Serves the built files locally. |
+| `npm test` | Runs the client's tests. |
+
+In development the browser talks only to the Vite server. It passes the API's paths (`/groups`, `/expenses`, `/settlements`, `/health`) on to the API at `http://127.0.0.1:3000`, so everything is one origin and the API needs no CORS settings. Set `API_URL` to point at another API address. The production build contains no server: serving `client/dist/` together with the API on one origin, or allowing cross-origin requests, is a decision for deployment.
+
+## What you can do
+
+- **Groups:** see all groups, start a new one by typing its name and its members (one per line or separated by commas).
+- **One group:** everything on one screen, loaded together so the numbers always agree:
+  - **Balances** in words (*is owed*, *owes*, *is settled*) and the **suggested payments**, each with a button to record it.
+  - **Expenses:** add one (description, amount in rupees, who paid, who shares it, split equally or by exact amounts), edit it, void it, show voided ones, and see an expense's earlier versions.
+  - **Payments made:** record a payment between two members, void a mistaken one.
+  - **Members:** add a member.
+
+For an equal split the form shows each person's share before saving, with any odd paise given to the first people in the list (for example ₹100.00 between three: ₹33.34, ₹33.33, ₹33.33). For an exact split it shows how much of the total has been given out.
+
+**Editing and conflicts.** Saving or voiding an expense tells the API which version the person was looking at. If somebody else changed the expense meanwhile, the API refuses; the screen shows the API's message, keeps what the person typed, and offers *Load the latest version*. Nothing is overwritten silently.
+
+## How it is built
+
+```
+client/
+  index.html, vite.config.js
+  src/
+    main.jsx             starts the app
+    App.jsx              the shell: provides the API client, shows the page for the address
+    router.js            the two addresses (#/ and #/groups/<id>)
+    api/client.js        the only place that knows the API's URLs
+    lib/money.js         rupee text <-> paise (the server's own rules)
+    lib/forms.js         what the user typed -> what the API expects, and back
+    hooks/useLoad.js     load data when a component appears; reload on request
+    hooks/useAction.js   run something the user asked for; track busy / failed
+    pages/               GroupsPage, GroupPage
+    components/          forms, lists, panels, small shared pieces
+  test/                  the tests
+```
+
+Choices worth knowing:
+
+- **Plain React, no extra libraries.** State lives in components and two small hooks; there is no state-management or data-fetching library and no routing library. The router is about 30 lines and uses the part of the address after `#`, which never reaches the server and so cannot clash with the API's paths.
+- **One definition of the money rules.** The client imports the server's `src/money.js` and `src/splits.js`. What the form accepts and how it splits are therefore exactly what the API's code does. This is why the client is built from within this project folder and not on its own.
+- **Logic is separate from drawing.** Turning form input into an API request (`lib/forms.js`) and talking to the API (`api/client.js`) are plain functions with no React in them. They are tested directly, and the root test suite also runs them against the real server.
+- **The client checks only to save a round trip.** The API checks everything again and has the final word; its messages are shown as they are.
+- **After every change the whole group screen is loaded again.** That is simple and keeps balances, suggested payments and lists consistent with each other, at the price of a few extra requests.
+- **Dangerous actions ask first.** Voiding shows "Sure?" inline before anything is sent.
+- **Server trouble is reported plainly.** Any 5xx answer, or an unreachable server, is shown as a short message with a *Try again* button; the API's own error messages (for mistakes by the user) are shown unchanged.
+- **A failure while drawing a page** shows a message and a link back instead of an empty screen (an error boundary).
+
+## Tests
+
+The client's tests use Vitest with jsdom and React Testing Library. They cover the form and money logic, the router, the API client (with a stand-in for `fetch`), the two hooks, and every screen: loading, empty and failed states, creating groups, adding, editing, voiding and viewing the history of expenses, conflicts, recording and voiding payments, and adding members. Screens are tested against a stand-in for the API with the same methods.
+
+jsdom is a simulation of a browser, not a browser. The pieces that cross from the client to the real server are tested separately, in the server's own test suite, by running the client's API wrapper and form logic against the real API and a real database.
+
+## Known limitations
+
+- **No login.** Anyone who can open the page can use every group; the API has no authentication either.
+- **No live updates.** Changes made by other people appear after a reload (or after the next action), not instantly.
+- **Lists show at most 200 expenses and 200 payments** of a group; there is no paging.
+- **Rupees only**, typed as digits with at most two decimals (no thousands separators). Dates use the browser's locale.
+- **Accessibility** has had the basics (labels on every field, alerts announced, keyboard use) but has not been audited with assistive technology.
+- **Production serving and CORS are not set up** (see above).
+- Verified with the Vite development server and the built-in jsdom tests, and by hand in one Chromium-based browser at desktop and phone widths; other browsers have not been tried.
+- Tested with React 19.2.8, Vite 8.3.3 and Vitest 4.1.11 on Node.js 24.11.1.

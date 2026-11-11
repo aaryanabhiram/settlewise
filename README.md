@@ -2,7 +2,7 @@
 
 A group-expense and settlement application for the MERN stack (MongoDB, Express, React, Node.js).
 
-The project is being built from the inside out. The first pieces are the parts that must be exactly right: money arithmetic, the rules for dividing an expense between people, the calculation of who is owed what, and a short list of payments that settles everyone. On top of that sits the storage layer in MongoDB: groups and their members, expenses that keep their edit history, settlements, and balances worked out from what is stored. A JSON HTTP API (Express) exposes all of it. There is no user interface yet.
+The project is being built from the inside out. The first pieces are the parts that must be exactly right: money arithmetic, the rules for dividing an expense between people, the calculation of who is owed what, and a short list of payments that settles everyone. On top of that sits the storage layer in MongoDB: groups and their members, expenses that keep their edit history, settlements, and balances worked out from what is stored. A JSON HTTP API (Express) exposes all of it, and a web client (React) lets people use it.
 
 ## Status
 
@@ -16,14 +16,16 @@ The project is being built from the inside out. The first pieces are the parts t
 | Groups and members stored in MongoDB | Done |
 | Expenses with versioned edits and history, settlements, balances from stored data | Done |
 | HTTP API (Express 5) with error mapping and runnable server | Done |
-| React client | Not started |
+| React web client (groups, expenses with edit history and conflict handling, settlements, balances) | Done |
 | AI-assisted expense categorization | Not started |
 | Deployment | Not started |
 
 ## Requirements
 
 - Node.js 22 or newer. Developed and tested on Node.js 24.11.1 with npm 11.6.2; other versions have not been tested.
-- Dependencies: [Express](https://expressjs.com/) 5 (the HTTP layer) and [Mongoose](https://mongoosejs.com/) (the database layer), both at runtime; [mongodb-memory-server](https://github.com/typegoose/mongodb-memory-server) for tests only. Versions are pinned exactly in `package.json`, and `package-lock.json` records every installed package.
+- Server dependencies: [Express](https://expressjs.com/) 5 (the HTTP layer) and [Mongoose](https://mongoosejs.com/) (the database layer), both at runtime; [mongodb-memory-server](https://github.com/typegoose/mongodb-memory-server) for tests only.
+- Client dependencies (in `client/`): [React](https://react.dev/) 19 at runtime; [Vite](https://vite.dev/), Vitest, jsdom and React Testing Library for building and testing.
+- Versions are pinned exactly in each `package.json`, and each `package-lock.json` records every installed package. The client needs Node.js 22.13 or newer.
 - The database tests start a real MongoDB server (version 7.0.14, pinned in `package.json`). `npm install` downloads that server once (the download is about 600 MB; the extracted server kept in the cache is about 60 MB) into `.cache/mongodb-binaries` in your home folder, where every project that uses it shares it. Set `MONGOMS_DOWNLOAD_DIR` to use another folder. No separate MongoDB installation is needed.
 
 ## Running the server
@@ -39,6 +41,18 @@ This needs a MongoDB server to connect to. By default it listens on `http://127.
 curl -X POST http://127.0.0.1:3000/groups \n  -H "Content-Type: application/json" \n  -d '{"name":"Goa trip","memberNames":["Asha","Bela"]}'
 ```
 
+## Running the web client
+
+With the server running as above, in a second terminal:
+
+```bash
+cd client
+npm install
+npm run dev
+```
+
+Then open <http://127.0.0.1:5173>. The development server passes API requests on to the server, so no extra settings are needed. See [the client notes](docs/client.md).
+
 ## Running the tests
 
 ```bash
@@ -46,7 +60,15 @@ npm install
 npm test
 ```
 
-This uses Node's built-in test runner (`node --test`). The money, split, balance, simplification, configuration and request-parsing tests are pure and need no database. The storage and HTTP tests start their own throwaway MongoDB server and, for the HTTP tests, the real API on a free port.
+This runs the server's tests with Node's built-in test runner (`node --test`). The client's tests are run separately:
+
+```bash
+cd client
+npm install
+npm test
+```
+
+The server's test run includes tests that run the client's API wrapper and form logic against the real server. The money, split, balance, simplification, configuration and request-parsing tests are pure and need no database. The storage and HTTP tests start their own throwaway MongoDB server and, for the HTTP tests, the real API on a free port.
 
 ## Using the code
 
@@ -147,8 +169,9 @@ src/api/errorHandling.js   turning errors into HTTP responses
 src/config.js          settings read from the environment
 src/startServer.js     connect to the database and start listening
 src/server.js          the program started by npm start
+client/                the web client (its own package; see docs/client.md)
 test/                   tests (node:test), a seeded random generator, a brute-force helper used to check payment counts, and helpers that start a test database and a test server
 docs/                   design notes
 ```
 
-Design notes: [money and splits](docs/money-and-splits.md) (accepted formats, remainder rule, limitations), [net balances](docs/net-balances.md) (sign convention, rules, why balances sum to zero, limitations), [debt simplification](docs/debt-simplification.md) (the greedy method, its guarantees and its limits), [groups and members](docs/persistence.md) (data model, rules, errors, the atomic add, limitations), [expenses, settlements and stored balances](docs/expenses-and-settlements.md) (versioned edits and history, voiding, settlements, how balances are derived, limitations) and the [HTTP API](docs/http-api.md) (running it, endpoints, error format, limitations).
+Design notes: [money and splits](docs/money-and-splits.md) (accepted formats, remainder rule, limitations), [net balances](docs/net-balances.md) (sign convention, rules, why balances sum to zero, limitations), [debt simplification](docs/debt-simplification.md) (the greedy method, its guarantees and its limits), [groups and members](docs/persistence.md) (data model, rules, errors, the atomic add, limitations), [expenses, settlements and stored balances](docs/expenses-and-settlements.md) (versioned edits and history, voiding, settlements, how balances are derived, limitations), the [HTTP API](docs/http-api.md) (running it, endpoints, error format, limitations) and the [web client](docs/client.md) (running it, what it does, how it is built, tests, limitations).

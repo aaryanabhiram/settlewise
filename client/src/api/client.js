@@ -1,0 +1,130 @@
+// The only place that knows the API's URLs. Plain JavaScript with no React in it,
+// so it can also be used (and tested) outside the browser.
+//
+//   const api = createApiClient();            // same-origin requests (the normal case)
+//   const groups = await api.listGroups();    // -> array of groups
+//
+// Every method returns the useful part of the response (an object or an array) and
+// throws an ApiError when the request fails.
+
+export class ApiError extends Error {
+  constructor(status, code, message) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status; // HTTP status, or 0 when the server could not be reached
+    this.code = code; // the API's error code, or "network_error" / "bad_response" / "unknown_error"
+  }
+}
+
+export const SERVER_TROUBLE_MESSAGE = "The server is having trouble right now. Wait a moment and try again.";
+
+function queryString(values) {
+  const parts = [];
+  for (const [name, value] of Object.entries(values)) {
+    if (value !== undefined) {
+      parts.push(`${encodeURIComponent(name)}=${encodeURIComponent(String(value))}`);
+    }
+  }
+  return parts.length === 0 ? "" : `?${parts.join("&")}`;
+}
+
+// baseUrl: prefix for every path ("" for same-origin). fetchImpl: for tests; defaults to fetch.
+export function createApiClient({ baseUrl = "", fetchImpl } = {}) {
+  async function request(method, path, body) {
+    const send = fetchImpl ?? globalThis.fetch;
+    const options = { method };
+    if (body !== undefined) {
+      options.headers = { "Content-Type": "application/json" };
+      options.body = JSON.stringify(body);
+    }
+
+    let response;
+    try {
+      response = await send(baseUrl + path, options);
+    } catch {
+      throw new ApiError(0, "network_error", "Could not reach the server. Check that it is running and try again.");
+    }
+
+    const text = await response.text();
+    let data = null;
+    try {
+      data = text === "" ? null : JSON.parse(text);
+    } catch {
+      data = null; // not JSON; handled below
+    }
+
+    if (!response.ok) {
+      const problem = data !== null && typeof data === "object" ? data.error : undefined;
+      const code = problem && typeof problem.code === "string" ? problem.code : "unknown_error";
+      if (response.status >= 500) {
+        // The server (or a gateway in front of it) is failing. Its own words ("internal server
+        // error", "Bad Gateway") mean little to a user, so say something they can act on.
+        throw new ApiError(response.status, code, SERVER_TROUBLE_MESSAGE);
+      }
+      throw new ApiError(
+        response.status,
+        code,
+        problem && typeof problem.message === "string" ? problem.message : `The server answered with status ${response.status}.`
+      );
+    }
+    if (data === null) {
+      throw new ApiError(response.status, "bad_response", "The server's answer could not be read.");
+    }
+    return data;
+  }
+
+  const idPart = (id) => encodeURIComponent(id);
+
+  return {
+    // ----- groups and members -----
+    async listGroups(limit) {
+      return (await request("GET", `/groups${queryString({ limit })}`)).groups;
+    },
+    createGroup(name, memberNames) {
+      return request("POST", "/groups", { name, memberNames });
+    },
+    getGroup(groupId) {
+      return request("GET", `/groups/${idPart(groupId)}`);
+    },
+    addMember(groupId, name) {
+      return request("POST", `/groups/${idPart(groupId)}/members`, { name });
+    },
+
+    // ----- balances -----
+    async getBalances(groupId) {
+      return (await request("GET", `/groups/${idPart(groupId)}/balances`)).balances;
+    },
+    async getSuggestedPayments(groupId) {
+      return (await request("GET", `/groups/${idPart(groupId)}/suggested-payments`)).payments;
+    },
+
+    // ----- expenses -----
+    async listExpenses(groupId, { limit, includeVoided } = {}) {
+      return (await request("GET", `/groups/${idPart(groupId)}/expenses${queryString({ limit, includeVoided })}`)).expenses;
+    },
+    createExpense(groupId, expense) {
+      return request("POST", `/groups/${idPart(groupId)}/expenses`, expense);
+    },
+    getExpense(expenseId) {
+      return request("GET", `/expenses/${idPart(expenseId)}`);
+    },
+    // `expense` holds the new content; expectedVersion is the version the user was looking at.
+    updateExpense(expenseId, expectedVersion, expense) {
+      return request("PUT", `/expenses/${idPart(expenseId)}`, { ...expense, expectedVersion });
+    },
+    voidExpense(expenseId, expectedVersion) {
+      return request("POST", `/expenses/${idPart(expenseId)}/void`, { expectedVersion });
+    },
+
+    // ----- settlements -----
+    async listSettlements(groupId, { limit, includeVoided } = {}) {
+      return (await request("GET", `/groups/${idPart(groupId)}/settlements${queryString({ limit, includeVoided })}`)).settlements;
+    },
+    recordSettlement(groupId, settlement) {
+      return request("POST", `/groups/${idPart(groupId)}/settlements`, settlement);
+    },
+    voidSettlement(settlementId) {
+      return request("POST", `/settlements/${idPart(settlementId)}/void`);
+    },
+  };
+}

@@ -1,0 +1,191 @@
+:root {
+  --text: #1c2430;
+  --muted: #5a6677;
+  --line: #d5dbe3;
+  --card: #f6f8fb;
+  --accent: #1d5fd1;
+  --good: #14733b;
+  --bad: #b3261e;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --text: #e6eaf0;
+    --muted: #9aa6b6;
+    --line: #36404d;
+    --card: #1b222c;
+    --accent: #6ea2ff;
+    --good: #5fd08a;
+    --bad: #ff8a80;
+  }
+  body {
+    background: #12171e;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--text);
+  line-height: 1.45;
+}
+
+main,
+.site-header {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 0 1rem;
+}
+
+.site-header h1 {
+  font-size: 1.25rem;
+  margin: 1rem 0;
+}
+
+a {
+  color: var(--accent);
+}
+
+.site-header a {
+  text-decoration: none;
+  color: inherit;
+}
+
+h2 {
+  margin-top: 0.5rem;
+}
+
+h3 {
+  margin-top: 2rem;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 0.25rem;
+}
+
+.list {
+  list-style: none;
+  padding: 0;
+}
+
+.list > li {
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.owed {
+  color: var(--good);
+}
+
+.owes {
+  color: var(--bad);
+}
+
+.voided {
+  opacity: 0.6;
+}
+
+.tag {
+  font-size: 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  padding: 0 0.4rem;
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.error {
+  color: var(--bad);
+  margin: 0.5rem 0;
+}
+
+.problems {
+  padding-left: 1.2rem;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  padding: 1rem;
+  margin: 0.75rem 0;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-bottom: 0.75rem;
+}
+
+.inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-right: 1rem;
+}
+
+.inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+fieldset {
+  border: 1px solid var(--line);
+  border-radius: 0.4rem;
+  margin: 0 0 0.75rem;
+}
+
+input,
+select,
+textarea,
+button {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 0.35rem;
+  padding: 0.4rem 0.6rem;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  padding: 0;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+button[type="submit"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.4rem;
+}
+
+.history {
+  margin: 0.4rem 0 0;
+  padding-left: 1.2rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
