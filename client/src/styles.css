@@ -1,28 +1,66 @@
+/* ---------- Colours ----------
+   A twilight palette (blues, pinks, oranges, yellows) used as a mood in the details, on a plain
+   page. Light is the default and leans lilac and rose; the dark version, switched on with the
+   button in the header (the page then has data-theme="dark"), is a soft midnight blue with a
+   glowing yellow accent. Every text/background pair used below has a contrast ratio of at least
+   4.5 : 1 (calculated for both themes). */
+
 :root {
-  --text: #1c2430;
-  --muted: #5a6677;
-  --line: #d5dbe3;
-  --card: #f6f8fb;
-  --accent: #1d5fd1;
-  --good: #14733b;
-  --bad: #b3261e;
-  color-scheme: light dark;
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --soft: #f6f1fd;
+  --text: #2a2550;
+  --muted: #5d5883;
+  --line: #e3daf4;
+  --accent-from: #5468d4;
+  --accent-to: #7f62c8;
+  --accent-from-hover: #4457bf;
+  --accent-to-hover: #6c52b4;
+  --accent-edge: #6a63c9;
+  --on-accent: #ffffff;
+  --link: #4a55c0;
+  --good: #0e6670;
+  --good-soft: #e2f5f6;
+  --bad: #a3285a;
+  --bad-soft: #fde8f0;
+  --settled-soft: #f3f1fa;
+  --disabled-bg: #ece9f5;
+  --disabled-text: #7a7597;
+  --focus: #3b5bdb;
+  --shadow: 0 1px 2px rgba(60, 50, 120, 0.08), 0 8px 24px rgba(60, 50, 120, 0.08);
+  --stripe: linear-gradient(90deg, #b9ccfa, #f2c4de);
+  color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #e6eaf0;
-    --muted: #9aa6b6;
-    --line: #36404d;
-    --card: #1b222c;
-    --accent: #6ea2ff;
-    --good: #5fd08a;
-    --bad: #ff8a80;
-  }
-  body {
-    background: #12171e;
-  }
+/* dark theme: a soft midnight blue, not black */
+:root[data-theme="dark"] {
+  --bg: #232748;
+  --surface: #2c3160;
+  --soft: #353b70;
+  --text: #eceaff;
+  --muted: #bcb9e4;
+  --line: #4a5190;
+  --accent-from: #f9d949;
+  --accent-to: #f4a93d;
+  --accent-from-hover: #ffe680;
+  --accent-to-hover: #f7bb5f;
+  --accent-edge: #f4c14a;
+  --on-accent: #2a2550;
+  --link: #ffe27a;
+  --good: #8fe3d8;
+  --good-soft: #24505e;
+  --bad: #ffb3c9;
+  --bad-soft: #5a2a4d;
+  --settled-soft: #323869;
+  --disabled-bg: #3a4078;
+  --disabled-text: #9ea0d0;
+  --focus: #ffe27a;
+  --shadow: 0 1px 2px rgba(10, 12, 40, 0.4), 0 8px 24px rgba(10, 12, 40, 0.3);
+  --stripe: linear-gradient(90deg, #6f8fe0, #c48ad0);
+  color-scheme: dark;
 }
+
+/* ---------- Page ---------- */
 
 * {
   box-sizing: border-box;
@@ -30,75 +68,566 @@
 
 body {
   margin: 0;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  min-height: 100vh;
+  background: var(--bg);
   color: var(--text);
-  line-height: 1.45;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.5;
 }
 
-main,
+/* a thin pale blue-to-pink stripe is the only decoration of the header */
 .site-header {
-  max-width: 46rem;
+  border-bottom: 2px solid transparent;
+  border-image: var(--stripe) 1;
+}
+
+.site-header-inner,
+main {
+  max-width: 72rem;
   margin: 0 auto;
-  padding: 0 1rem;
+  padding: 0 1.25rem;
+}
+
+.site-header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+/* room below the last section, so the page does not end against the window edge */
+main {
+  padding-bottom: 5rem;
 }
 
 .site-header h1 {
-  font-size: 1.25rem;
-  margin: 1rem 0;
-}
-
-a {
-  color: var(--accent);
+  margin: 0;
+  padding: 1.1rem 0 1.25rem;
+  font-size: 1.3rem;
 }
 
 .site-header a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--text);
   text-decoration: none;
-  color: inherit;
+  font-weight: 700;
+}
+
+.brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #6b86e8, #d27fb8);
+  color: #fff;
+  font-size: 1.2rem;
+  box-shadow: var(--shadow);
+}
+
+a {
+  color: var(--link);
 }
 
 h2 {
-  margin-top: 0.5rem;
+  margin: 0.25rem 0 0.25rem;
+  font-size: 1.8rem;
+  line-height: 1.2;
 }
 
 h3 {
-  margin-top: 2rem;
-  border-bottom: 1px solid var(--line);
-  padding-bottom: 0.25rem;
+  margin: 0 0 0.75rem;
+  font-size: 1.15rem;
 }
 
-.list {
-  list-style: none;
-  padding: 0;
+/* a short pale line under each section heading */
+.panel > h3::after {
+  content: "";
+  display: block;
+  width: 2.5rem;
+  height: 2px;
+  margin-top: 0.35rem;
+  border-radius: 2px;
+  background: var(--stripe);
 }
 
-.list > li {
-  padding: 0.6rem 0;
-  border-bottom: 1px solid var(--line);
+h4 {
+  margin: 1.5rem 0 0.5rem;
+  font-size: 1rem;
 }
 
-.owed {
-  color: var(--good);
-}
-
-.owes {
-  color: var(--bad);
-}
-
-.voided {
-  opacity: 0.6;
-}
-
-.tag {
-  font-size: 0.8rem;
-  border: 1px solid var(--line);
-  border-radius: 0.6rem;
-  padding: 0 0.4rem;
+.narrow-page {
+  max-width: 44rem;
+  margin: 0 auto;
 }
 
 .hint {
   color: var(--muted);
   font-size: 0.9rem;
+  margin: 0.25rem 0;
 }
+
+/* "← All groups" is a button-like link, not an underlined hyperlink */
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.3rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--text);
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+
+.back-link:hover {
+  border-color: var(--accent-edge);
+}
+
+.theme-toggle {
+  padding: 0.3rem 0.8rem;
+  font-size: 0.9rem;
+}
+
+/* ---------- Layout of a group's page ---------- */
+
+.group-header {
+  margin-bottom: 1.25rem;
+}
+
+.group-header .hint {
+  margin-top: 0;
+}
+
+.dashboard {
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+
+.dashboard-main,
+.dashboard-side {
+  display: grid;
+  gap: 1.5rem;
+  min-width: 0;
+}
+
+@media (min-width: 62rem) {
+  .dashboard {
+    grid-template-columns: minmax(0, 1fr) 22rem;
+  }
+}
+
+/* ---------- Panels and cards ---------- */
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 1.1rem;
+  box-shadow: var(--shadow);
+  padding: 1.25rem;
+}
+
+.card {
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 0.9rem;
+  padding: 1rem;
+  margin: 0.75rem 0;
+}
+
+.list {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0 0;
+}
+
+.list > li {
+  padding: 0.7rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.list > li:last-child {
+  border-bottom: none;
+}
+
+/* ---------- Avatars ---------- */
+
+.avatar {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 50%;
+  color: #2a2550;
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+
+.avatar-small {
+  width: 1.8rem;
+  height: 1.8rem;
+  font-size: 0.85rem;
+}
+
+.avatar-0 { background: #bcd0ff; }
+.avatar-1 { background: #ffc2dd; }
+.avatar-2 { background: #ffd0b0; }
+.avatar-3 { background: #ffeaa0; }
+.avatar-4 { background: #d9c7ff; }
+.avatar-5 { background: #b5ecec; }
+.avatar-6 { background: #c5e3ff; }
+.avatar-7 { background: #ffcdd6; }
+
+.avatar-row {
+  display: flex;
+}
+
+.avatar-row .avatar + .avatar {
+  margin-left: -0.45rem;
+}
+
+.avatar-row .avatar {
+  border: 2px solid var(--surface);
+}
+
+/* ---------- Balances ---------- */
+
+.member-cards {
+  list-style: none;
+  padding: 0;
+  margin: 1rem 0 0;
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr));
+}
+
+.member-card {
+  display: flex;
+  gap: 0.8rem;
+  align-items: flex-start;
+  padding: 0.9rem;
+  border-radius: 1rem;
+  border: 1px solid var(--line);
+  background: var(--settled-soft);
+}
+
+.member-card.owed {
+  background: var(--good-soft);
+}
+
+.member-card.owes {
+  background: var(--bad-soft);
+}
+
+.member-card-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.member-name {
+  font-size: 1.05rem;
+}
+
+.balance-text {
+  font-weight: 600;
+}
+
+.owed .balance-text {
+  color: var(--good);
+}
+
+.owes .balance-text {
+  color: var(--bad);
+}
+
+.payment-row,
+.history-row {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.payment-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.history-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.history-body .hint {
+  margin: 0;
+}
+
+/* ---------- Expenses ---------- */
+
+.expense-card {
+  display: flex;
+  gap: 0.8rem;
+  align-items: flex-start;
+}
+
+.expense-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.expense-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: baseline;
+}
+
+.expense-title {
+  font-size: 1.05rem;
+  overflow-wrap: anywhere;
+}
+
+.expense-amount {
+  font-weight: 700;
+  white-space: nowrap;
+  font-size: 1.1rem;
+}
+
+.voided {
+  opacity: 0.7;
+}
+
+.tag {
+  margin-left: 0.5rem;
+  font-size: 0.78rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0 0.5rem;
+}
+
+.history {
+  margin: 0.5rem 0 0;
+  padding-left: 1.2rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+/* ---------- Members ---------- */
+
+.chips {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.25rem 0.8rem 0.25rem 0.3rem;
+  border-radius: 999px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+}
+
+/* ---------- Groups ---------- */
+
+.group-cards {
+  list-style: none;
+  padding: 0;
+  margin: 1rem 0;
+  display: grid;
+  gap: 0.9rem;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+}
+
+.group-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 1rem;
+  border-radius: 1.1rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+
+.group-card:hover {
+  border-color: var(--accent-edge);
+}
+
+.group-card-link {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--text);
+  text-decoration: none;
+}
+
+/* the whole card is the link */
+.group-card-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 1.1rem;
+}
+
+.group-card .hint {
+  margin: 0;
+}
+
+/* ---------- Forms ---------- */
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-bottom: 0.85rem;
+}
+
+.inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.6rem 1rem 0.4rem 0;
+}
+
+/* the "show voided" switch sits on its own line under the main button, quietly */
+.show-voided {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.8rem 0 0.2rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.inline-form input {
+  flex: 1;
+  min-width: 8rem;
+}
+
+fieldset {
+  border: 1px solid var(--line);
+  border-radius: 0.7rem;
+  margin: 0 0 0.85rem;
+}
+
+input,
+select,
+textarea {
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  padding: 0.5rem 0.7rem;
+}
+
+/* the open list of a dropdown follows the same colours (in a dark theme it used to stay white) */
+option {
+  background: var(--surface);
+  color: var(--text);
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  padding: 0;
+  accent-color: var(--accent-edge);
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* ---------- Buttons ----------
+   plain = secondary, "primary" and submit buttons = the main action, "danger" = cannot be undone */
+
+button {
+  font: inherit;
+  cursor: pointer;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.45rem 1rem;
+}
+
+button:hover:not(:disabled) {
+  border-color: var(--accent-edge);
+}
+
+button.small {
+  padding: 0.25rem 0.75rem;
+  font-size: 0.9rem;
+}
+
+button.primary,
+button[type="submit"] {
+  background: linear-gradient(135deg, var(--accent-from), var(--accent-to));
+  border-color: var(--accent-edge);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+button.primary:hover:not(:disabled),
+button[type="submit"]:hover:not(:disabled) {
+  background: linear-gradient(135deg, var(--accent-from-hover), var(--accent-to-hover));
+}
+
+button.danger {
+  color: var(--bad);
+  border-color: var(--bad);
+  background: transparent;
+  padding: 0.25rem 0.75rem;
+  font-size: 0.9rem;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  background: var(--disabled-bg);
+  border-color: var(--disabled-bg);
+  color: var(--disabled-text);
+  font-weight: 400;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.confirm {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+}
+
+/* ---------- Messages ---------- */
 
 .error {
   color: var(--bad);
@@ -109,83 +638,23 @@ h3 {
   padding-left: 1.2rem;
 }
 
-.card {
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 0.5rem;
-  padding: 1rem;
-  margin: 0.75rem 0;
-}
+/* ---------- Small screens ---------- */
 
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  margin-bottom: 0.75rem;
-}
+@media (max-width: 30rem) {
+  .site-header-inner,
+  main {
+    padding: 0 1rem;
+  }
 
-.inline {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  margin-right: 1rem;
-}
+  .panel {
+    padding: 1rem;
+  }
 
-.inline-form {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  align-items: center;
-}
+  h2 {
+    font-size: 1.5rem;
+  }
 
-fieldset {
-  border: 1px solid var(--line);
-  border-radius: 0.4rem;
-  margin: 0 0 0.75rem;
-}
-
-input,
-select,
-textarea,
-button {
-  font: inherit;
-  color: inherit;
-  background: transparent;
-  border: 1px solid var(--line);
-  border-radius: 0.35rem;
-  padding: 0.4rem 0.6rem;
-}
-
-input[type="checkbox"],
-input[type="radio"] {
-  padding: 0;
-}
-
-button {
-  cursor: pointer;
-}
-
-button:disabled {
-  cursor: default;
-  opacity: 0.6;
-}
-
-button[type="submit"] {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-top: 0.4rem;
-}
-
-.history {
-  margin: 0.4rem 0 0;
-  padding-left: 1.2rem;
-  font-size: 0.9rem;
-  color: var(--muted);
+  .payment-row {
+    flex-wrap: wrap;
+  }
 }

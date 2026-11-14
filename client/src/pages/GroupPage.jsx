@@ -35,22 +35,35 @@ export default function GroupPage({ groupId }) {
   return (
     <section>
       <p>
-        <a href={HOME_LINK}>← All groups</a>
+        <a href={HOME_LINK} className="back-link">
+          ← All groups
+        </a>
       </p>
       <LoadState load={screen}>
         {({ group, balances, payments, expenses, settlements }) => (
           <div>
-            <h2>{group.name}</h2>
-            <BalancesPanel group={group} balances={balances} payments={payments} refresh={screen.reload} />
-            <ExpensesPanel
-              group={group}
-              expenses={expenses}
-              showVoided={showVoided}
-              onShowVoidedChange={setShowVoided}
-              refresh={screen.reload}
-            />
-            <SettlementsPanel group={group} settlements={settlements} refresh={screen.reload} />
-            <MembersPanel group={group} refresh={screen.reload} />
+            <div className="group-header">
+              <h2>{group.name}</h2>
+              <p className="hint">
+                {group.members.length} {group.members.length === 1 ? "member" : "members"}
+              </p>
+            </div>
+            <div className="dashboard">
+              <div className="dashboard-main">
+                <BalancesPanel group={group} balances={balances} payments={payments} refresh={screen.reload} />
+                <ExpensesPanel
+                  group={group}
+                  expenses={expenses}
+                  showVoided={showVoided}
+                  onShowVoidedChange={setShowVoided}
+                  refresh={screen.reload}
+                />
+              </div>
+              <div className="dashboard-side">
+                <SettlementsPanel group={group} settlements={settlements} refresh={screen.reload} />
+                <MembersPanel group={group} refresh={screen.reload} />
+              </div>
+            </div>
           </div>
         )}
       </LoadState>

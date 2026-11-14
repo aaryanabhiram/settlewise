@@ -17,7 +17,7 @@ export default function ExpensesPanel({ group, expenses, showVoided, onShowVoide
   }
 
   return (
-    <section aria-labelledby="expenses-heading">
+    <section className="panel" aria-labelledby="expenses-heading">
       <h3 id="expenses-heading">Expenses</h3>
 
       {adding ? (
@@ -29,12 +29,12 @@ export default function ExpensesPanel({ group, expenses, showVoided, onShowVoide
           onCancel={() => setAdding(false)}
         />
       ) : (
-        <button type="button" onClick={() => setAdding(true)}>
+        <button type="button" className="primary" onClick={() => setAdding(true)}>
           Add an expense
         </button>
       )}
 
-      <label className="inline">
+      <label className="show-voided">
         <input type="checkbox" checked={showVoided} onChange={(event) => onShowVoidedChange(event.target.checked)} />
         Show voided expenses
       </label>

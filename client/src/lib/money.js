@@ -23,13 +23,15 @@ export function paiseToAmountText(paise) {
   return formatPaise(paise).slice("₹".length);
 }
 
-// How to say a member's balance in words: positive = is owed, negative = owes.
+// How to say a member's balance in words: positive = is owed, negative = owes. A balance is
+// a person's net position with the whole group, not a debt to one person, so the words say
+// "the group".
 export function describeBalance(balancePaise) {
   if (balancePaise > 0) {
-    return { kind: "owed", text: `is owed ${formatPaise(balancePaise)}` };
+    return { kind: "owed", text: `is owed ${formatPaise(balancePaise)} by the group` };
   }
   if (balancePaise < 0) {
-    return { kind: "owes", text: `owes ${formatPaise(-balancePaise)}` };
+    return { kind: "owes", text: `owes the group ${formatPaise(-balancePaise)}` };
   }
   return { kind: "settled", text: "is settled" };
 }

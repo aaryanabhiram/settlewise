@@ -1,15 +1,17 @@
-// Payments between members that have been recorded, and a form to record another.
-// A settlement is never edited: a wrong one is voided.
+// The payment history: payments between members that have been recorded, and a form to
+// record another. A settlement is never edited: a wrong one is voided.
 
 import { useId, useState } from "react";
 import { useApi } from "../ApiContext.js";
 import { useAction } from "../hooks/useAction.js";
 import { buildSettlementPayload, emptySettlementForm } from "../lib/forms.js";
+import { formatDate } from "../lib/dates.js";
 import { formatPaise } from "../lib/money.js";
+import Avatar from "./Avatar.jsx";
 import ConfirmButton from "./ConfirmButton.jsx";
 import ErrorBanner, { ProblemList } from "./ErrorBanner.jsx";
 
-function SettlementForm({ group, onRecorded }) {
+function SettlementForm({ group, onRecorded, onCancel }) {
   const api = useApi();
   const uid = useId();
   const [form, setForm] = useState(emptySettlementForm(group.members));
@@ -26,7 +28,6 @@ function SettlementForm({ group, onRecorded }) {
     setProblems([]);
     const result = await action.run(() => api.recordSettlement(group.id, built.payload));
     if (result.ok) {
-      setForm({ ...form, amountText: "" });
       onRecorded();
     }
   }
@@ -57,9 +58,14 @@ function SettlementForm({ group, onRecorded }) {
       </div>
       <ProblemList problems={problems} />
       <ErrorBanner error={action.error} />
-      <button type="submit" disabled={action.busy}>
-        {action.busy ? "Saving…" : "Record payment"}
-      </button>
+      <div className="actions">
+        <button type="submit" disabled={action.busy}>
+          {action.busy ? "Saving…" : "Record payment"}
+        </button>
+        <button type="button" onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
     </form>
   );
 }
@@ -67,6 +73,7 @@ function SettlementForm({ group, onRecorded }) {
 export default function SettlementsPanel({ group, settlements, refresh }) {
   const api = useApi();
   const voidAction = useAction();
+  const [adding, setAdding] = useState(false);
   const nameOf = (id) => group.members.find((member) => member.id === id)?.name ?? "someone";
 
   async function voidSettlement(settlement) {
@@ -74,19 +81,35 @@ export default function SettlementsPanel({ group, settlements, refresh }) {
     if (result.ok) refresh();
   }
 
+  function recorded() {
+    setAdding(false);
+    refresh();
+  }
+
   return (
-    <section aria-labelledby="settlements-heading">
-      <h3 id="settlements-heading">Payments made</h3>
-      <SettlementForm group={group} onRecorded={refresh} />
+    <section className="panel" aria-labelledby="settlements-heading">
+      <h3 id="settlements-heading">Payment history</h3>
+      {adding ? (
+        <SettlementForm group={group} onRecorded={recorded} onCancel={() => setAdding(false)} />
+      ) : (
+        <button type="button" className="primary" onClick={() => setAdding(true)}>
+          Record a payment
+        </button>
+      )}
       <ErrorBanner error={voidAction.error} />
       {settlements.length === 0 ? (
         <p className="hint">No payments recorded yet.</p>
       ) : (
         <ul className="list" aria-label="Recorded payments">
           {settlements.map((settlement) => (
-            <li key={settlement.id}>
-              {nameOf(settlement.fromMemberId)} paid {nameOf(settlement.toMemberId)} {formatPaise(settlement.amountPaise)}{" "}
-              <span className="hint">({new Date(settlement.createdAt).toLocaleDateString()})</span>{" "}
+            <li key={settlement.id} className="history-row">
+              <Avatar id={settlement.fromMemberId} name={nameOf(settlement.fromMemberId)} size="small" />
+              <div className="history-body">
+                <span>
+                  {nameOf(settlement.fromMemberId)} paid {nameOf(settlement.toMemberId)} {formatPaise(settlement.amountPaise)}
+                </span>
+                <span className="hint">{formatDate(settlement.createdAt)}</span>
+              </div>
               <ConfirmButton label="Void" confirmLabel="Yes, void it" onConfirm={() => voidSettlement(settlement)} disabled={voidAction.busy} />
             </li>
           ))}

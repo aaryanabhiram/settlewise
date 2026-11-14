@@ -8,7 +8,7 @@ export default function ConfirmButton({ label, confirmLabel = "Yes", onConfirm, 
 
   if (!asking) {
     return (
-      <button type="button" disabled={disabled} onClick={() => setAsking(true)}>
+      <button type="button" className="danger" disabled={disabled} onClick={() => setAsking(true)}>
         {label}
       </button>
     );
@@ -18,6 +18,7 @@ export default function ConfirmButton({ label, confirmLabel = "Yes", onConfirm, 
       Sure?{" "}
       <button
         type="button"
+        className="danger"
         disabled={disabled}
         onClick={() => {
           setAsking(false);

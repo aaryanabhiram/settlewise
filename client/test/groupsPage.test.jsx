@@ -21,6 +21,17 @@ describe("the list of groups", () => {
     expect(screen.getByText("Asha, Bela, Chirag")).toBeTruthy();
   });
 
+  test("each group card shows at most five member avatars", async () => {
+    const api = makeFakeApi();
+    const members = ["Asha", "Bela", "Chirag", "Dev", "Esha", "Farah", "Gita"].map((name, n) => ({ id: String(n).repeat(24), name }));
+    api.listGroups.mockResolvedValue([{ ...group, members }]);
+    renderApp(api);
+
+    const card = (await screen.findByRole("link", { name: "Goa trip" })).closest("li");
+    expect(card.querySelectorAll(".avatar")).toHaveLength(5);
+    expect(screen.getByText("Asha, Bela, Chirag, Dev, Esha, Farah, Gita")).toBeTruthy(); // every name is still written out
+  });
+
   test("says so when there are no groups yet", async () => {
     renderApp(makeFakeApi());
     expect(await screen.findByText("No groups yet. Start one below.")).toBeTruthy();

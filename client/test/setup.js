@@ -7,4 +7,6 @@ import { cleanup } from "@testing-library/react";
 afterEach(() => {
   cleanup();
   window.location.hash = "";
+  window.localStorage.clear(); // the chosen colour theme
+  delete document.documentElement.dataset.theme;
 });

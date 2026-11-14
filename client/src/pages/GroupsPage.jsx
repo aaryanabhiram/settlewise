@@ -6,6 +6,7 @@ import { useAction } from "../hooks/useAction.js";
 import { useLoad } from "../hooks/useLoad.js";
 import { parseMemberNames } from "../lib/forms.js";
 import { goTo, groupLink } from "../router.js";
+import Avatar from "../components/Avatar.jsx";
 import ErrorBanner from "../components/ErrorBanner.jsx";
 import LoadState from "../components/LoadState.jsx";
 
@@ -48,17 +49,24 @@ export default function GroupsPage() {
   const groups = useLoad(() => api.listGroups(), [api]);
 
   return (
-    <section>
+    <section className="narrow-page">
       <h2>Your groups</h2>
       <LoadState load={groups}>
         {(list) =>
           list.length === 0 ? (
             <p className="hint">No groups yet. Start one below.</p>
           ) : (
-            <ul className="list" aria-label="Groups">
+            <ul className="group-cards" aria-label="Groups">
               {list.map((group) => (
-                <li key={group.id}>
-                  <a href={groupLink(group.id)}>{group.name}</a>{" "}
+                <li key={group.id} className="group-card">
+                  <span className="avatar-row">
+                    {group.members.slice(0, 5).map((member) => (
+                      <Avatar key={member.id} id={member.id} name={member.name} size="small" />
+                    ))}
+                  </span>
+                  <a href={groupLink(group.id)} className="group-card-link">
+                    {group.name}
+                  </a>
                   <span className="hint">{group.members.map((member) => member.name).join(", ")}</span>
                 </li>
               ))}

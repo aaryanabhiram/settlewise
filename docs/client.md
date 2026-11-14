@@ -30,11 +30,12 @@ In development the browser talks only to the Vite server. It passes the API's pa
 ## What you can do
 
 - **Groups:** see all groups, start a new one by typing its name and its members (one per line or separated by commas).
-- **One group:** everything on one screen, loaded together so the numbers always agree:
-  - **Balances** in words (*is owed*, *owes*, *is settled*) and the **suggested payments**, each with a button to record it.
-  - **Expenses:** add one (description, amount in rupees, who paid, who shares it, split equally or by exact amounts), edit it, void it, show voided ones, and see an expense's earlier versions.
-  - **Payments made:** record a payment between two members, void a mistaken one.
-  - **Members:** add a member.
+- **One group:** everything on one screen, loaded together so the numbers always agree. On a wide screen the page has two columns (balances and expenses; payment history and members); on a phone it is one column.
+  - **Balances:** one card per member with a coloured initial, the balance in words (*is owed ₹x by the group*, *owes the group ₹x*, *is settled*) and what the suggested payments ask of that person (*Pays Bela ₹x*, *Gets ₹x from Asha*). A balance is a person's position with the whole group, after every expense and payment, not a debt to one person; the screen says so. Below the cards are the **suggested payments**, each with a button to record it.
+  - **Expenses:** add one (description, amount in rupees, who paid, who shares it, split equally or by exact amounts), edit it, void it, show voided ones (a switch under the button), and see an expense's earlier versions. An expense that has been edited says so ("edited", or "edited 3 times"); the version number the API uses to detect conflicting changes is not shown.
+  - **Payment history:** the recorded payments with their dates; a button opens the form to record another payment between two members (it is closed until asked for); a mistaken payment can be voided.
+  - **Members:** everyone in the group, and a box to add a member.
+- **Light and dark:** the page starts light. The button in the header switches to a dark version and back; the choice is remembered in the browser.
 
 For an equal split the form shows each person's share before saving, with any odd paise given to the first people in the list (for example ₹100.00 between three: ₹33.34, ₹33.33, ₹33.33). For an exact split it shows how much of the total has been given out.
 
@@ -50,10 +51,16 @@ client/
     App.jsx              the shell: provides the API client, shows the page for the address
     router.js            the two addresses (#/ and #/groups/<id>)
     api/client.js        the only place that knows the API's URLs
-    lib/money.js         rupee text <-> paise (the server's own rules)
+    lib/money.js         rupee text <-> paise (the server's own rules), balances in words
     lib/forms.js         what the user typed -> what the API expects, and back
+    lib/payments.js      what the suggested payments ask of one member
+    lib/edits.js         how to say that an expense was edited, from its version
+    lib/avatars.js       a member's initial and colour
+    lib/dates.js         dates in the Indian style (14 Oct 2026)
     hooks/useLoad.js     load data when a component appears; reload on request
     hooks/useAction.js   run something the user asked for; track busy / failed
+    hooks/useTheme.js    light or dark, remembered in the browser
+    styles.css           all the styling (colours are variables, so the dark version only changes them)
     pages/               GroupsPage, GroupPage
     components/          forms, lists, panels, small shared pieces
   test/                  the tests
@@ -66,13 +73,14 @@ Choices worth knowing:
 - **Logic is separate from drawing.** Turning form input into an API request (`lib/forms.js`) and talking to the API (`api/client.js`) are plain functions with no React in them. They are tested directly, and the root test suite also runs them against the real server.
 - **The client checks only to save a round trip.** The API checks everything again and has the final word; its messages are shown as they are.
 - **After every change the whole group screen is loaded again.** That is simple and keeps balances, suggested payments and lists consistent with each other, at the price of a few extra requests.
-- **Dangerous actions ask first.** Voiding shows "Sure?" inline before anything is sent.
+- **Dangerous actions ask first.** Voiding shows "Sure?" inline before anything is sent, and the button is drawn in red so it is not mistaken for an ordinary one.
+- **Styling is plain CSS with no extra libraries.** The fonts are the system's own, so nothing is downloaded. Colours are CSS variables; the text and background pairs were chosen to have a contrast ratio of at least 4.5 : 1 in both versions (calculated, not audited with assistive technology). The colour of a member's avatar comes from their id, so a person has the same colour on every screen.
 - **Server trouble is reported plainly.** Any 5xx answer, or an unreachable server, is shown as a short message with a *Try again* button; the API's own error messages (for mistakes by the user) are shown unchanged.
 - **A failure while drawing a page** shows a message and a link back instead of an empty screen (an error boundary).
 
 ## Tests
 
-The client's tests use Vitest with jsdom and React Testing Library. They cover the form and money logic, the router, the API client (with a stand-in for `fetch`), the two hooks, and every screen: loading, empty and failed states, creating groups, adding, editing, voiding and viewing the history of expenses, conflicts, recording and voiding payments, and adding members. Screens are tested against a stand-in for the API with the same methods.
+The client's tests use Vitest with jsdom and React Testing Library. They cover the form and money logic, the avatar, date and suggested-payment helpers, the router, the API client (with a stand-in for `fetch`), the hooks (including the theme), and every screen: loading, empty and failed states, creating groups, adding, editing, voiding and viewing the history of expenses, conflicts, recording and voiding payments, and adding members. Screens are tested against a stand-in for the API with the same methods.
 
 jsdom is a simulation of a browser, not a browser. The pieces that cross from the client to the real server are tested separately, in the server's own test suite, by running the client's API wrapper and form logic against the real API and a real database.
 
@@ -81,8 +89,8 @@ jsdom is a simulation of a browser, not a browser. The pieces that cross from th
 - **No login.** Anyone who can open the page can use every group; the API has no authentication either.
 - **No live updates.** Changes made by other people appear after a reload (or after the next action), not instantly.
 - **Lists show at most 200 expenses and 200 payments** of a group; there is no paging.
-- **Rupees only**, typed as digits with at most two decimals (no thousands separators). Dates use the browser's locale.
+- **Rupees only**, typed as digits with at most two decimals (no thousands separators). Dates are shown in the Indian style (for example 14 Oct 2026) in the browser's time zone.
 - **Accessibility** has had the basics (labels on every field, alerts announced, keyboard use) but has not been audited with assistive technology.
 - **Production serving and CORS are not set up** (see above).
-- Verified with the Vite development server and the built-in jsdom tests, and by hand in one Chromium-based browser at desktop and phone widths; other browsers have not been tried.
+- Verified with the Vite development server and the built-in jsdom tests, and by hand in Chromium-based browsers at desktop and phone widths, in both the light and the dark version; other browsers have not been tried.
 - Tested with React 19.2.8, Vite 8.3.3 and Vitest 4.1.11 on Node.js 24.11.1.

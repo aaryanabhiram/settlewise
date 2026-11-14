@@ -1,9 +1,11 @@
-// Who is owed what, and the payments that would settle the group.
+// Who is owed what (one card per member), and the payments that would settle the group.
 // "Record" turns a suggested payment into a settlement.
 
 import { useApi } from "../ApiContext.js";
 import { useAction } from "../hooks/useAction.js";
 import { describeBalance, formatPaise } from "../lib/money.js";
+import { paymentLinesFor } from "../lib/payments.js";
+import Avatar from "./Avatar.jsx";
 import ErrorBanner from "./ErrorBanner.jsx";
 
 export default function BalancesPanel({ group, balances, payments, refresh }) {
@@ -18,14 +20,27 @@ export default function BalancesPanel({ group, balances, payments, refresh }) {
   }
 
   return (
-    <section aria-labelledby="balances-heading">
+    <section className="panel" aria-labelledby="balances-heading">
       <h3 id="balances-heading">Balances</h3>
-      <ul className="list" aria-label="Balances">
+      <p className="hint">
+        A balance is each person's position with the whole group, after every expense and payment. The suggested
+        payments below settle everyone.
+      </p>
+      <ul className="member-cards" aria-label="Balances">
         {balances.map((entry) => {
           const described = describeBalance(entry.balancePaise);
           return (
-            <li key={entry.memberId} className={described.kind}>
-              {nameOf(entry.memberId)} {described.text}
+            <li key={entry.memberId} className={`member-card ${described.kind}`}>
+              <Avatar id={entry.memberId} name={nameOf(entry.memberId)} />
+              <div className="member-card-body">
+                <strong className="member-name">{nameOf(entry.memberId)}</strong>
+                <span className="balance-text">{described.text}</span>
+                {paymentLinesFor(entry.memberId, payments, nameOf).map((line) => (
+                  <span key={line} className="hint">
+                    {line}
+                  </span>
+                ))}
+              </div>
             </li>
           );
         })}
@@ -38,9 +53,12 @@ export default function BalancesPanel({ group, balances, payments, refresh }) {
       ) : (
         <ul className="list" aria-label="Suggested payments">
           {payments.map((payment) => (
-            <li key={`${payment.fromMemberId}-${payment.toMemberId}`}>
-              {nameOf(payment.fromMemberId)} pays {nameOf(payment.toMemberId)} {formatPaise(payment.amountPaise)}{" "}
-              <button type="button" disabled={action.busy} onClick={() => recordPayment(payment)}>
+            <li key={`${payment.fromMemberId}-${payment.toMemberId}`} className="payment-row">
+              <Avatar id={payment.fromMemberId} name={nameOf(payment.fromMemberId)} size="small" />
+              <span className="payment-text">
+                {nameOf(payment.fromMemberId)} pays {nameOf(payment.toMemberId)} {formatPaise(payment.amountPaise)}
+              </span>
+              <button type="button" className="small" disabled={action.busy} onClick={() => recordPayment(payment)}>
                 Record this payment
               </button>
             </li>

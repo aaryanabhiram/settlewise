@@ -8,8 +8,11 @@ import { useState } from "react";
 import { useApi } from "../ApiContext.js";
 import { useAction } from "../hooks/useAction.js";
 import { useLoad } from "../hooks/useLoad.js";
+import { formatDateTime } from "../lib/dates.js";
+import { describeEdits } from "../lib/edits.js";
 import { formFromExpense } from "../lib/forms.js";
 import { formatPaise } from "../lib/money.js";
+import Avatar from "./Avatar.jsx";
 import ConfirmButton from "./ConfirmButton.jsx";
 import ErrorBanner from "./ErrorBanner.jsx";
 import ExpenseForm from "./ExpenseForm.jsx";
@@ -28,7 +31,7 @@ function History({ expenseId, nameOf }) {
             {expense.history.map((old) => (
               <li key={old.version}>
                 Version {old.version}: {old.description}, {formatPaise(old.totalPaise)}, paid by {nameOf(old.payerId)} (replaced{" "}
-                {new Date(old.replacedAt).toLocaleString()})
+                {formatDateTime(old.replacedAt)})
               </li>
             ))}
           </ol>
@@ -45,6 +48,8 @@ export default function ExpenseItem({ expense, group, refresh }) {
   const [showHistory, setShowHistory] = useState(false);
 
   const nameOf = (id) => group.members.find((member) => member.id === id)?.name ?? "someone";
+  // a voided expense has its own tag; voiding also raises the version, so it is not counted as an edit
+  const editedHint = expense.voided ? "" : describeEdits(expense.version);
 
   async function saveEdit(payload) {
     await api.updateExpense(expense.id, expense.version, payload);
@@ -76,27 +81,35 @@ export default function ExpenseItem({ expense, group, refresh }) {
   }
 
   return (
-    <li className={expense.voided ? "voided" : ""}>
-      <div>
-        <strong>{expense.description}</strong> — {formatPaise(expense.totalPaise)}, paid by {nameOf(expense.payerId)}
-        {expense.voided && <span className="tag"> voided</span>}
-      </div>
-      <div className="hint">
-        {expense.shares.map((share) => `${nameOf(share.memberId)} ${formatPaise(share.amountPaise)}`).join(", ")} · version {expense.version}
-      </div>
-      <div className="actions">
-        {!expense.voided && (
-          <button type="button" onClick={() => setMode("editing")}>
-            Edit
+    <li className={expense.voided ? "expense-card voided" : "expense-card"}>
+      <Avatar id={expense.payerId} name={nameOf(expense.payerId)} />
+      <div className="expense-body">
+        <div className="expense-head">
+          <strong className="expense-title">{expense.description}</strong>
+          <span className="expense-amount">{formatPaise(expense.totalPaise)}</span>
+        </div>
+        <div className="hint">
+          Paid by {nameOf(expense.payerId)}
+          {expense.voided && <span className="tag">voided</span>}
+        </div>
+        <div className="hint">
+          {expense.shares.map((share) => `${nameOf(share.memberId)} ${formatPaise(share.amountPaise)}`).join(", ")}
+          {editedHint && ` · ${editedHint}`}
+        </div>
+        <div className="actions">
+          {!expense.voided && (
+            <button type="button" className="small" onClick={() => setMode("editing")}>
+              Edit
+            </button>
+          )}
+          <button type="button" className="small" onClick={() => setShowHistory(!showHistory)}>
+            {showHistory ? "Hide history" : "History"}
           </button>
-        )}
-        <button type="button" onClick={() => setShowHistory(!showHistory)}>
-          {showHistory ? "Hide history" : "History"}
-        </button>
-        {!expense.voided && <ConfirmButton label="Void" confirmLabel="Yes, void it" onConfirm={voidIt} disabled={voidAction.busy} />}
+          {!expense.voided && <ConfirmButton label="Void" confirmLabel="Yes, void it" onConfirm={voidIt} disabled={voidAction.busy} />}
+        </div>
+        <ErrorBanner error={voidAction.error} />
+        {showHistory && <History expenseId={expense.id} nameOf={nameOf} />}
       </div>
-      <ErrorBanner error={voidAction.error} />
-      {showHistory && <History expenseId={expense.id} nameOf={nameOf} />}
     </li>
   );
 }

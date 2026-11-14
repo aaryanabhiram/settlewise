@@ -37,9 +37,9 @@ describe("paiseToAmountText", () => {
 });
 
 describe("describeBalance", () => {
-  test("positive means is owed, negative means owes, zero means settled", () => {
-    expect(describeBalance(6000)).toEqual({ kind: "owed", text: "is owed ₹60.00" });
-    expect(describeBalance(-3050)).toEqual({ kind: "owes", text: "owes ₹30.50" });
+  test("positive means is owed, negative means owes, zero means settled; always in relation to the group", () => {
+    expect(describeBalance(6000)).toEqual({ kind: "owed", text: "is owed ₹60.00 by the group" });
+    expect(describeBalance(-3050)).toEqual({ kind: "owes", text: "owes the group ₹30.50" });
     expect(describeBalance(0)).toEqual({ kind: "settled", text: "is settled" });
   });
 });

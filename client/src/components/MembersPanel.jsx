@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import { useApi } from "../ApiContext.js";
 import { useAction } from "../hooks/useAction.js";
+import Avatar from "./Avatar.jsx";
 import ErrorBanner from "./ErrorBanner.jsx";
 
 export default function MembersPanel({ group, refresh }) {
@@ -21,9 +22,16 @@ export default function MembersPanel({ group, refresh }) {
   }
 
   return (
-    <section aria-labelledby="members-heading">
+    <section className="panel" aria-labelledby="members-heading">
       <h3 id="members-heading">Members</h3>
-      <p>{group.members.map((member) => member.name).join(", ")}</p>
+      <ul className="chips" aria-label="Members">
+        {group.members.map((member) => (
+          <li key={member.id} className="chip">
+            <Avatar id={member.id} name={member.name} size="small" />
+            {member.name}
+          </li>
+        ))}
+      </ul>
       <form onSubmit={handleSubmit} className="inline-form" aria-label="Add a member">
         <label htmlFor={`${uid}-name`}>New member</label>
         <input id={`${uid}-name`} value={name} onChange={(event) => setName(event.target.value)} maxLength={60} />

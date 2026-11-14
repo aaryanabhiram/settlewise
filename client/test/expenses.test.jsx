@@ -16,13 +16,49 @@ function fill(form, description, amount) {
 }
 
 describe("the list", () => {
+  test("the button that adds an expense is the page's main action", async () => {
+    renderGroupScreen(makeGroupScreenApi());
+    const button = await screen.findByRole("button", { name: "Add an expense" });
+    expect(button.className).toContain("primary");
+  });
+
   test("shows each expense with who paid, the amount, the shares and the version", async () => {
     renderGroupScreen(makeGroupScreenApi({ expenses: [expense()] }));
     const item = within((await screen.findByText("Dinner")).closest("li"));
 
     expect(item.getByText("Dinner")).toBeTruthy();
-    expect(item.getByText(/₹90\.00, paid by Asha/)).toBeTruthy();
-    expect(item.getByText(/Asha ₹30\.00, Bela ₹30\.00, Chirag ₹30\.00 · version 2/)).toBeTruthy();
+    expect(item.getByText("₹90.00")).toBeTruthy();
+    expect(item.getByText(/Paid by Asha/)).toBeTruthy();
+    expect(item.getByText(/Asha ₹30\.00, Bela ₹30\.00, Chirag ₹30\.00 · edited/)).toBeTruthy();
+  });
+
+  test("the version number is not shown; an expense that was never edited has no hint at all", async () => {
+    renderGroupScreen(makeGroupScreenApi({ expenses: [expense({ version: 1 })] }));
+    const item = within((await screen.findByText("Dinner")).closest("li"));
+
+    expect(item.queryByText(/edited/)).toBeNull();
+    expect(item.queryByText(/version/i)).toBeNull();
+  });
+
+  test("an expense edited more than once says how often", async () => {
+    renderGroupScreen(makeGroupScreenApi({ expenses: [expense({ version: 4 })] }));
+    const item = within((await screen.findByText("Dinner")).closest("li"));
+
+    expect(item.getByText(/· edited 3 times/)).toBeTruthy();
+  });
+
+  test("a voided expense is not described as edited (voiding raises the version too)", async () => {
+    const api = makeGroupScreenApi();
+    api.listExpenses.mockImplementation(async (id, options) =>
+      options.includeVoided ? [expense({ voided: true, voidedAt: "2026-10-04T10:00:00.000Z", version: 3 })] : []
+    );
+    renderGroupScreen(api);
+    await screen.findByText("No expenses yet.");
+    fireEvent.click(screen.getByLabelText("Show voided expenses"));
+
+    const row = within((await screen.findByText("Dinner")).closest("li"));
+    expect(row.getByText("voided")).toBeTruthy();
+    expect(row.queryByText(/edited/)).toBeNull();
   });
 
   test("says so when there are none", async () => {
@@ -338,6 +374,7 @@ describe("history", () => {
     const list = within(await screen.findByRole("list", { name: "Earlier versions" }));
     expect(list.getByText(/Version 1: Dinner, ₹80\.00, paid by Asha/)).toBeTruthy();
     expect(list.getByText(/Version 2: Dinner out, ₹90\.00, paid by Bela/)).toBeTruthy();
+    expect(list.getAllByText(/replaced .*Oct 2026/)).toHaveLength(2); // written like "2 Oct 2026, 5:30 pm", not as a raw timestamp
     expect(api.getExpense).toHaveBeenCalledWith(EXPENSE_ID);
 
     fireEvent.click(row.getByRole("button", { name: "Hide history" }));

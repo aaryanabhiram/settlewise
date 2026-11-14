@@ -2,6 +2,7 @@
 
 import { ApiContext } from "./ApiContext.js";
 import { createApiClient } from "./api/client.js";
+import { useTheme } from "./hooks/useTheme.js";
 import { HOME_LINK, useHashRoute } from "./router.js";
 import ErrorBoundary from "./components/ErrorBoundary.jsx";
 import GroupPage from "./pages/GroupPage.jsx";
@@ -12,6 +13,7 @@ const defaultApi = createApiClient();
 // `api` can be replaced in tests.
 export default function App({ api = defaultApi }) {
   const route = useHashRoute();
+  const { theme, toggle } = useTheme();
 
   let page;
   if (route.name === "groups") {
@@ -29,9 +31,19 @@ export default function App({ api = defaultApi }) {
   return (
     <ApiContext.Provider value={api}>
       <header className="site-header">
-        <h1>
-          <a href={HOME_LINK}>Settlewise</a>
-        </h1>
+        <div className="site-header-inner">
+          <h1>
+            <a href={HOME_LINK}>
+              <span className="brand-mark" aria-hidden="true">
+                ₹
+              </span>
+              Settlewise
+            </a>
+          </h1>
+          <button type="button" className="theme-toggle" onClick={toggle}>
+            {theme === "dark" ? "☀️ Light" : "🌙 Dark"}
+          </button>
+        </div>
       </header>
       <main>
         {/* key: a different page or group starts fresh: no state of the old one is reused,
