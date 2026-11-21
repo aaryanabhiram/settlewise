@@ -7,12 +7,15 @@
 //   groups.reload  call it to load again
 //
 // While reloading, the old data stays available, so the screen does not flash empty.
+// If the server answers 401 (the login has ended), the app is told so and shows the login screen.
 
 import { useEffect, useState } from "react";
+import { useSession } from "../SessionContext.js";
 
 export function useLoad(load, inputs) {
   const [state, setState] = useState({ status: "loading", data: null, error: null });
   const [reloadCount, setReloadCount] = useState(0);
+  const session = useSession();
 
   useEffect(() => {
     let cancelled = false; // set when the component goes away or the inputs change before the answer arrives
@@ -22,7 +25,9 @@ export function useLoad(load, inputs) {
         if (!cancelled) setState({ status: "ready", data, error: null });
       },
       (error) => {
-        if (!cancelled) setState({ status: "error", data: null, error });
+        if (cancelled) return;
+        setState({ status: "error", data: null, error });
+        if (error.status === 401) session.expire(); // the login ended: back to the login screen
       }
     );
     return () => {

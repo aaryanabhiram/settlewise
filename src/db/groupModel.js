@@ -15,14 +15,23 @@ const memberSchema = new mongoose.Schema({
   name: { type: String, required: true, maxlength: MAX_NAME_LENGTH },
   // lower-case form of the name; used to refuse two members with the same name
   nameKey: { type: String, required: true, maxlength: MAX_NAME_LENGTH },
+  // the account this member is, or null for a person who is only a name in the group
+  // (someone who does not use the application)
+  userId: { type: mongoose.Schema.Types.ObjectId, default: null },
 });
 
 const groupSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, maxlength: MAX_NAME_LENGTH },
     members: { type: [memberSchema], default: [] },
+    // the account that created the group (the future group leader), or null for a group
+    // that was created without one
+    createdBy: { type: mongoose.Schema.Types.ObjectId, default: null },
   },
   { timestamps: true } // adds createdAt and updatedAt
 );
+
+// "the groups this account belongs to" is the question asked most often
+groupSchema.index({ "members.userId": 1 });
 
 export const Group = mongoose.model("Group", groupSchema);

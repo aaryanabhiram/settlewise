@@ -106,9 +106,9 @@ describe("starting a group", () => {
 });
 
 describe("addresses", () => {
-  test("an address that is not a page shows a way back", () => {
+  test("an address that is not a page shows a way back", async () => {
     renderApp(makeFakeApi(), "#/nowhere");
-    expect(screen.getByText(/That page does not exist/)).toBeTruthy();
+    expect(await screen.findByText(/That page does not exist/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Go to your groups." }).getAttribute("href")).toBe("#/");
   });
 

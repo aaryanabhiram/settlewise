@@ -11,13 +11,16 @@ import { createApiClient, ApiError } from "../client/src/api/client.js";
 import { emptyExpenseForm, buildExpensePayload, formFromExpense, emptySettlementForm, buildSettlementPayload } from "../client/src/lib/forms.js";
 import { splitEqually } from "../src/splits.js";
 import { makeRandom } from "./prng.js";
+import { createCookieJar } from "./cookieJar.js";
+import { TEST_PASSWORD } from "./apiHarness.js";
 
 let running;
 let api;
 
 before(async () => {
   running = await startApiTest();
-  api = createApiClient({ baseUrl: running.baseUrl });
+  // the client, logged in as the default user: its requests carry the session cookie, as in a browser
+  api = createApiClient({ baseUrl: running.baseUrl, fetchImpl: running.jar.fetch });
 }, { timeout: 600000 });
 
 afterEach(async () => {
@@ -29,7 +32,8 @@ after(async () => {
 });
 
 async function newGroup() {
-  const group = await api.createGroup("Contract", ["Asha", "Bela", "Chirag"]);
+  // the logged-in user ("Asha") is the first member; the others are named
+  const group = await api.createGroup("Contract", ["Bela", "Chirag"]);
   return { group, ids: group.members.map((member) => member.id) };
 }
 
@@ -163,4 +167,82 @@ test("settlement payloads built by the client are accepted by the server", async
   assert.equal(built.ok, true);
   const stored = await api.recordSettlement(group.id, built.payload);
   assert.equal(stored.amountPaise, 1234);
+});
+
+// ---------- accounts (the client's wrapper with a cookie jar, like a browser) ----------
+
+// A client with its own cookie jar: it keeps the session cookie the server sets.
+function newBrowser() {
+  const jar = createCookieJar();
+  return { api: createApiClient({ baseUrl: running.baseUrl, fetchImpl: jar.fetch }), jar };
+}
+
+test("register, getMe, logout, login: the whole account cycle through the client", async () => {
+  const { api: browser, jar } = newBrowser();
+
+  await assert.rejects(browser.getMe(), (error) => error instanceof ApiError && error.status === 401 && error.code === "unauthenticated");
+
+  const user = await browser.register({ email: "dina@example.com", displayName: "Dina", password: TEST_PASSWORD });
+  assert.equal(user.email, "dina@example.com");
+  assert.equal(jar.cookies.has("sid"), true, "registering logs in: the cookie is kept");
+  assert.deepEqual(await browser.getMe(), user);
+
+  await browser.logout();
+  assert.equal(jar.cookies.has("sid"), false);
+  await assert.rejects(browser.getMe(), (error) => error.status === 401);
+
+  assert.deepEqual(await browser.login("DINA@example.com", TEST_PASSWORD), user);
+  assert.deepEqual(await browser.getMe(), user);
+});
+
+test("login errors reach the client as ApiErrors: wrong password 401, short password 400, duplicate 409", async () => {
+  const { api: browser } = newBrowser();
+  await browser.register({ email: "eve@example.com", displayName: "Eve", password: TEST_PASSWORD });
+
+  const { api: another } = newBrowser();
+  await assert.rejects(another.login("eve@example.com", "wrong password!!"), (error) => error.status === 401 && /incorrect/.test(error.message));
+  await assert.rejects(another.register({ email: "x@example.com", displayName: "X", password: "short" }), (error) => error.status === 400 && error.code === "invalid_input");
+  await assert.rejects(another.register({ email: "EVE@example.com", displayName: "Other", password: TEST_PASSWORD }), (error) => error.status === 409 && error.code === "conflict");
+});
+
+test("a client without a login cannot use the data routes: every call is an ApiError with status 401", async () => {
+  const { api: stranger } = newBrowser();
+  await assert.rejects(stranger.listGroups(), (error) => error instanceof ApiError && error.status === 401);
+  await assert.rejects(stranger.createGroup("G", []), (error) => error.status === 401);
+  await assert.rejects(stranger.getBalances("0123456789abcdef01234567"), (error) => error.status === 401);
+});
+
+test("two people through the client: groups are private until a person is added by email, then shared", async () => {
+  const { api: asha } = newBrowser();
+  const { api: bela } = newBrowser();
+  await asha.register({ email: "asha.c@example.com", displayName: "Asha", password: TEST_PASSWORD });
+  await bela.register({ email: "bela.c@example.com", displayName: "Bela", password: TEST_PASSWORD });
+
+  const group = await asha.createGroup("Contract trip", ["Dev"]);
+  assert.deepEqual(group.members.map((member) => member.name), ["Asha", "Dev"]);
+  assert.deepEqual(await bela.listGroups(), []);
+  await assert.rejects(bela.getGroup(group.id), (error) => error.status === 404 && error.code === "not_found");
+
+  const withBela = await asha.addMemberByEmail(group.id, "bela.c@example.com");
+  assert.deepEqual(withBela.members.map((member) => member.name), ["Asha", "Dev", "Bela"]);
+  assert.deepEqual((await bela.listGroups()).map((g) => g.id), [group.id]);
+
+  const ids = withBela.members.map((member) => member.id);
+  const expense = await bela.createExpense(group.id, { description: "Taxi", payerId: ids[2], totalPaise: 600, shares: splitEqually(600, ids) });
+  assert.equal((await asha.getExpense(expense.id)).description, "Taxi");
+
+  await assert.rejects(asha.addMemberByEmail(group.id, "nobody@example.com"), (error) => error.status === 404 && /nobody has registered/.test(error.message));
+});
+
+test("the client's logout ends the session on the server: a copied cookie no longer works", async () => {
+  const { api: browser, jar } = newBrowser();
+  await browser.register({ email: "copy@example.com", displayName: "Copy", password: TEST_PASSWORD });
+  const copiedCookie = jar.cookies.get("sid");
+  await browser.logout();
+
+  const thief = createApiClient({
+    baseUrl: running.baseUrl,
+    fetchImpl: (url, options) => fetch(url, { ...options, headers: { ...options.headers, Cookie: `sid=${copiedCookie}` } }),
+  });
+  await assert.rejects(thief.getMe(), (error) => error.status === 401);
 });

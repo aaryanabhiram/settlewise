@@ -188,6 +188,33 @@ h4 {
   border-color: var(--accent-edge);
 }
 
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.user-name {
+  color: var(--muted);
+  font-size: 0.9rem;
+  max-width: 10rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mode-switch {
+  display: flex;
+  gap: 0.4rem;
+  margin-bottom: 0.4rem;
+}
+
+.mode-switch button[aria-pressed="true"] {
+  border-color: var(--accent-edge);
+  background: var(--soft);
+  font-weight: 600;
+}
+
 .theme-toggle {
   padding: 0.3rem 0.8rem;
   font-size: 0.9rem;

@@ -33,8 +33,9 @@ function CreateGroupForm() {
         <input id={`${uid}-name`} value={name} onChange={(event) => setName(event.target.value)} maxLength={60} />
       </div>
       <div className="field">
-        <label htmlFor={`${uid}-members`}>Members (one per line, or separated by commas)</label>
+        <label htmlFor={`${uid}-members`}>Members besides you (one per line, or separated by commas)</label>
         <textarea id={`${uid}-members`} value={membersText} rows={4} onChange={(event) => setMembersText(event.target.value)} />
+        <span className="hint">You are added automatically. People who have an account can be added by email later.</span>
       </div>
       <ErrorBanner error={action.error} />
       <button type="submit" disabled={action.busy}>
@@ -51,6 +52,7 @@ export default function GroupsPage() {
   return (
     <section className="narrow-page">
       <h2>Your groups</h2>
+      <p className="hint">Only the groups you are a member of are shown.</p>
       <LoadState load={groups}>
         {(list) =>
           list.length === 0 ? (

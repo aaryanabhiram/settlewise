@@ -22,10 +22,10 @@ test("AppError carries a code and a message and is an Error", () => {
   assert.equal(error.message, "clash");
 });
 
-test("the three error codes are distinct strings", () => {
+test("the error codes are distinct strings", () => {
   const codes = Object.values(ErrorCode);
-  assert.equal(new Set(codes).size, 3);
-  assert.deepEqual(codes, ["invalid_input", "not_found", "conflict"]);
+  assert.equal(new Set(codes).size, 6);
+  assert.deepEqual(codes, ["invalid_input", "not_found", "conflict", "unauthenticated", "forbidden", "rate_limited"]);
 });
 
 test("normalizeName trims spaces and keeps inner spaces and capitals", () => {

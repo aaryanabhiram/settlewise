@@ -3,9 +3,12 @@
 //   MONGODB_URI  required. The MongoDB connection string.
 //   PORT         optional, 1 to 65535. Defaults to 3000.
 //   HOST         optional. The network address to listen on. Defaults to 127.0.0.1,
-//                which only accepts connections from this computer. There is no
-//                login yet, so listening on every interface (HOST=0.0.0.0) has to
-//                be a deliberate choice.
+//                which only accepts connections from this computer. Listening on every
+//                interface (HOST=0.0.0.0) has to be a deliberate choice: logins work, but
+//                the traffic is only protected if it travels over HTTPS (see COOKIE_SECURE).
+//   COOKIE_SECURE  optional, "true" or "false". Defaults to false. Set it to true when the
+//                application is served over HTTPS: the login cookie is then marked Secure,
+//                so browsers never send it over plain HTTP.
 
 const DEFAULT_PORT = 3000;
 const DEFAULT_HOST = "127.0.0.1";
@@ -27,5 +30,13 @@ export function readConfig(env) {
 
   const host = typeof env.HOST === "string" && env.HOST.trim() !== "" ? env.HOST.trim() : DEFAULT_HOST;
 
-  return { databaseUri, port, host };
+  let secureCookies = false;
+  if (env.COOKIE_SECURE !== undefined && env.COOKIE_SECURE !== "") {
+    if (env.COOKIE_SECURE !== "true" && env.COOKIE_SECURE !== "false") {
+      throw new Error("COOKIE_SECURE must be true or false");
+    }
+    secureCookies = env.COOKIE_SECURE === "true";
+  }
+
+  return { databaseUri, port, host, secureCookies };
 }

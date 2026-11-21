@@ -70,6 +70,17 @@ export async function recordSettlement(groupId, input) {
   return toPlainSettlement(created.toObject());
 }
 
+// One settlement by id (the HTTP layer uses it to find out which group a settlement belongs to
+// before it lets anyone change it).
+export async function getSettlement(settlementId) {
+  checkId(settlementId, "settlement id");
+  const stored = await Settlement.findById(settlementId).lean();
+  if (stored === null) {
+    throw new AppError(ErrorCode.NOT_FOUND, `no settlement with id ${settlementId}`);
+  }
+  return toPlainSettlement(stored);
+}
+
 // A group's settlements, newest first. Voided ones are left out unless `includeVoided` is true.
 export async function listSettlements(groupId, { limit = DEFAULT_SETTLEMENTS_PER_LIST, includeVoided = false } = {}) {
   await getGroup(groupId); // checks the id and that the group exists

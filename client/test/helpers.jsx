@@ -11,6 +11,11 @@ export const CHIRAG = "c".repeat(24);
 export const GROUP_ID = "1".repeat(24);
 export const EXPENSE_ID = "e".repeat(24);
 export const SETTLEMENT_ID = "5".repeat(24);
+export const USER_ID = "9".repeat(24);
+
+// The logged-in user in most tests (not the same thing as a member of a group: a member is linked to a
+// user only when the member's userId says so).
+export const user = { id: USER_ID, email: "asha@example.com", displayName: "Asha", createdAt: "2026-10-01T09:00:00.000Z" };
 
 export const group = {
   id: GROUP_ID,
@@ -68,10 +73,16 @@ export function apiError(status, code, message) {
 // test says what it should answer.
 export function makeFakeApi() {
   return {
+    // accounts: logged in as `user` unless a test says otherwise (getMe.mockRejectedValue(apiError(401, ...)))
+    getMe: vi.fn().mockResolvedValue(user),
+    register: vi.fn(),
+    login: vi.fn(),
+    logout: vi.fn().mockResolvedValue(undefined),
     listGroups: vi.fn().mockResolvedValue([]),
     createGroup: vi.fn(),
     getGroup: vi.fn(),
     addMember: vi.fn(),
+    addMemberByEmail: vi.fn(),
     getBalances: vi.fn(),
     getSuggestedPayments: vi.fn(),
     listExpenses: vi.fn(),

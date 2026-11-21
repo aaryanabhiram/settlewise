@@ -26,6 +26,7 @@ export default defineConfig({
       "/groups": proxiedToApi,
       "/expenses": proxiedToApi,
       "/settlements": proxiedToApi,
+      "/auth": proxiedToApi,
       "/health": proxiedToApi,
     },
   },

@@ -10,6 +10,9 @@ import { MongoMemoryServer } from "mongodb-memory-server";
 
 import { startServer } from "../src/startServer.js";
 import { isDatabaseConnected, disconnectFromDatabase } from "../src/db/connection.js";
+import { createCookieJar } from "./cookieJar.js";
+import { User } from "../src/db/userModel.js";
+import { Session } from "../src/db/sessionModel.js";
 
 const SERVER_FILE = fileURLToPath(new URL("../src/server.js", import.meta.url));
 
@@ -50,6 +53,34 @@ test("startServer listens on a free port, answers requests and stops cleanly", a
   await server.stop();
   assert.equal(isDatabaseConnected(), false, "the database connection is closed");
   await assert.rejects(fetch(`http://127.0.0.1:${server.port}/health`), "the port no longer answers");
+});
+
+test("startServer waits for the indexes before it listens, and they exist when it has finished", async () => {
+  const fresh = await MongoMemoryServer.create(); // a database where nothing has built any index yet
+  // Mongoose also builds indexes by itself in the background, which could hide a missing wait; so the
+  // build of the user index is made slow here, and the test checks that startServer waited for it.
+  const realInit = User.init.bind(User);
+  let indexBuildFinished = false;
+  User.init = async () => {
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await realInit();
+    indexBuildFinished = true;
+  };
+  let server;
+  try {
+    server = await startServer({ databaseUri: fresh.getUri(), port: 0, passwordCost: 10 });
+    assert.equal(indexBuildFinished, true, "startServer returned before the user index was built");
+    const userIndexes = await User.collection.indexes();
+    const emailIndex = userIndexes.find((index) => index.key.email === 1);
+    assert.ok(emailIndex && emailIndex.unique === true, "the unique index on the email address exists");
+    const sessionIndexes = await Session.collection.indexes();
+    assert.ok(sessionIndexes.some((index) => index.key.tokenHash === 1 && index.unique === true), "the unique index on the token hash exists");
+    assert.ok(sessionIndexes.some((index) => index.key.expiresAt === 1 && index.expireAfterSeconds === 0), "the expiry index exists");
+  } finally {
+    User.init = realInit;
+    if (server) await server.stop();
+    await fresh.stop();
+  }
 });
 
 test("stop() also works when a keep-alive connection is still open", async () => {
@@ -166,15 +197,24 @@ test("npm start's entry point (src/server.js) serves requests using MONGODB_URI 
     await waitForOutput(run, new RegExp(`listening on http://127\\.0\\.0\\.1:${port}`));
     assert.deepEqual(await getJson(`http://127.0.0.1:${port}/health`), { status: 200, body: { status: "ok" } });
 
-    const created = await getJson(`http://127.0.0.1:${port}/groups`, {
+    // the real process needs a login like any other client: register (which logs in), then use the cookie
+    const jar = createCookieJar();
+    const registered = await jar.fetch(`http://127.0.0.1:${port}/auth/register`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: "From the real process", memberNames: ["Asha"] }),
+      body: JSON.stringify({ email: "process@example.com", displayName: "Asha", password: "correct horse battery" }),
+    });
+    assert.equal(registered.status, 201);
+    const created = await jar.fetch(`http://127.0.0.1:${port}/groups`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "From the real process", memberNames: ["Bela"] }),
     });
     assert.equal(created.status, 201);
-    const fetched = await getJson(`http://127.0.0.1:${port}/groups/${created.body.id}`);
+    const group = await created.json();
+    const fetched = await jar.fetch(`http://127.0.0.1:${port}/groups/${group.id}`);
     assert.equal(fetched.status, 200);
-    assert.equal(fetched.body.name, "From the real process");
+    assert.equal((await fetched.json()).name, "From the real process");
   } finally {
     run.child.kill();
     await run.exited;

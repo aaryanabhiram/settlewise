@@ -6,11 +6,14 @@
 //   action.busy    true while it runs
 //   action.error   the error of the last run, or null
 //   result         { ok: true, value } or { ok: false, error }
+// If the server answers 401 (the login has ended), the app is told so and shows the login screen.
 
 import { useState } from "react";
+import { useSession } from "../SessionContext.js";
 
 export function useAction() {
   const [state, setState] = useState({ busy: false, error: null });
+  const session = useSession();
 
   async function run(task) {
     setState({ busy: true, error: null });
@@ -20,6 +23,7 @@ export function useAction() {
       return { ok: true, value };
     } catch (error) {
       setState({ busy: false, error });
+      if (error && error.status === 401) session.expire(); // the login ended: back to the login screen
       return { ok: false, error };
     }
   }

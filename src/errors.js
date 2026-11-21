@@ -4,11 +4,17 @@
 //   invalid_input  the caller supplied something unacceptable (bad name, bad id)
 //   not_found      the input was fine but the thing it names does not exist
 //   conflict       the input was fine but clashes with what is already stored
+//   unauthenticated  the caller is not logged in (or the login details were wrong)
+//   forbidden      the request was understood but must not be carried out
+//   rate_limited   too many attempts; try again later
 
 export const ErrorCode = {
   INVALID_INPUT: "invalid_input",
   NOT_FOUND: "not_found",
   CONFLICT: "conflict",
+  UNAUTHENTICATED: "unauthenticated",
+  FORBIDDEN: "forbidden",
+  RATE_LIMITED: "rate_limited",
 };
 
 export class AppError extends Error {

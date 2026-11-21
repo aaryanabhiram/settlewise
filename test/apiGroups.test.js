@@ -32,8 +32,8 @@ function assertError(response, status, code, messagePattern) {
   assert.match(response.body.error.message, messagePattern);
 }
 
-test("POST /groups creates a group: 201, a Location header and the group as JSON", async () => {
-  const response = await call("POST", "/groups", { name: "  Goa trip ", memberNames: ["Asha", " Bela"] });
+test("POST /groups creates a group: 201, a Location header and the group as JSON; the caller is its first member", async () => {
+  const response = await call("POST", "/groups", { name: "  Goa trip ", memberNames: [" Bela"] });
 
   assert.equal(response.status, 201);
   assert.match(response.headers.get("content-type"), /^application\/json/);
@@ -44,9 +44,22 @@ test("POST /groups creates a group: 201, a Location header and the group as JSON
   assert.deepEqual(group.members.map((member) => member.name), ["Asha", "Bela"]);
   for (const member of group.members) {
     assert.match(member.id, HEX_ID);
-    assert.deepEqual(Object.keys(member).sort(), ["id", "name"]);
+    assert.deepEqual(Object.keys(member).sort(), ["id", "name", "userId"]);
   }
-  assert.deepEqual(Object.keys(group).sort(), ["createdAt", "id", "members", "name", "updatedAt"]);
+  assert.deepEqual(Object.keys(group).sort(), ["createdAt", "createdBy", "id", "members", "name", "updatedAt"]);
+
+  // the caller is the creator and the first member, linked to their account; the others are only names
+  assert.equal(group.createdBy, running.user.id);
+  assert.equal(group.members[0].userId, running.user.id);
+  assert.equal(group.members[1].userId, null);
+});
+
+test("POST /groups: the list of other people may be left out or empty (the caller is then the only member)", async () => {
+  for (const body of [{ name: "Solo" }, { name: "Solo", memberNames: [] }]) {
+    const response = await call("POST", "/groups", body);
+    assert.equal(response.status, 201, response.text);
+    assert.deepEqual(response.body.members.map((member) => member.name), ["Asha"]);
+  }
 });
 
 test("dates are sent as ISO 8601 text", async () => {
@@ -85,19 +98,27 @@ test("GET /groups/:groupId: 404 for an unknown group, 400 for a malformed id", a
 
 test("POST /groups: invalid input gives 400 with the error shape", async () => {
   assertError(await call("POST", "/groups", { memberNames: ["A"] }), 400, "invalid_input", /group name must be a string/);
-  assertError(await call("POST", "/groups", { name: "G" }), 400, "invalid_input", /non-empty array of member names/);
-  assertError(await call("POST", "/groups", { name: "G", memberNames: [] }), 400, "invalid_input", /non-empty array/);
+  assertError(await call("POST", "/groups", { name: "G", memberNames: "Bela" }), 400, "invalid_input", /must be an array/);
   assertError(await call("POST", "/groups", { name: "G", memberNames: ["A", "a"] }), 400, "invalid_input", /more than once/);
+  assertError(await call("POST", "/groups", { name: "G", memberNames: ["asha"] }), 400, "invalid_input", /more than once/); // the caller is already "Asha"
   assertError(await call("POST", "/groups", { name: "   ", memberNames: ["A"] }), 400, "invalid_input", /must not be empty/);
   assertError(await call("POST", "/groups", { name: "G", memberNames: [5] }), 400, "invalid_input", /member name must be a string/);
 });
 
 test("POST /groups ignores properties it does not know, such as a client-supplied id", async () => {
-  const response = await call("POST", "/groups", { name: "G", memberNames: ["A"], id: "x", createdAt: "2000-01-01", members: [] });
+  const response = await call("POST", "/groups", {
+    name: "G",
+    memberNames: ["A"],
+    id: "x",
+    createdAt: "2000-01-01",
+    members: [],
+    createdBy: "0123456789abcdef01234567",
+  });
   assert.equal(response.status, 201);
   assert.match(response.body.id, HEX_ID);
   assert.notEqual(response.body.createdAt, "2000-01-01");
-  assert.equal(response.body.members.length, 1);
+  assert.equal(response.body.members.length, 2); // the caller and "A"
+  assert.equal(response.body.createdBy, running.user.id, "the creator is the caller, whatever the body says");
 });
 
 test("GET /groups lists the newest group first, inside an object", async () => {
@@ -134,7 +155,8 @@ test("POST /groups/:groupId/members: duplicate name is 409, unknown group 404, b
   assertError(await call("POST", `/groups/${group.id}/members`, { name: "ASHA" }), 409, "conflict", /already has a member named/);
   assertError(await call("POST", `/groups/${MISSING_ID}/members`, { name: "Dina" }), 404, "not_found", /no group/);
   assertError(await call("POST", "/groups/nope/members", { name: "Dina" }), 400, "invalid_input", /group id/);
-  assertError(await call("POST", `/groups/${group.id}/members`, {}), 400, "invalid_input", /member name must be a string/);
+  assertError(await call("POST", `/groups/${group.id}/members`, {}), 400, "invalid_input", /either a name or an email address/);
+  assertError(await call("POST", `/groups/${group.id}/members`, { name: 5 }), 400, "invalid_input", /member name must be a string/);
   assertError(await call("POST", `/groups/${group.id}/members`, { name: "" }), 400, "invalid_input", /must not be empty/);
 });
 

@@ -25,16 +25,17 @@ Open <http://127.0.0.1:5173>.
 | `npm run preview` | Serves the built files locally. |
 | `npm test` | Runs the client's tests. |
 
-In development the browser talks only to the Vite server. It passes the API's paths (`/groups`, `/expenses`, `/settlements`, `/health`) on to the API at `http://127.0.0.1:3000`, so everything is one origin and the API needs no CORS settings. Set `API_URL` to point at another API address. The production build contains no server: serving `client/dist/` together with the API on one origin, or allowing cross-origin requests, is a decision for deployment.
+In development the browser talks only to the Vite server. It passes the API's paths (`/groups`, `/expenses`, `/settlements`, `/auth`, `/health`) on to the API at `http://127.0.0.1:3000`, so everything is one origin and the API needs no CORS settings. Set `API_URL` to point at another API address. The production build contains no server: serving `client/dist/` together with the API on one origin, or allowing cross-origin requests, is a decision for deployment.
 
 ## What you can do
 
-- **Groups:** see all groups, start a new one by typing its name and its members (one per line or separated by commas).
+- **Log in or create an account:** the first screen when nobody is logged in. A logged-in person sees their name and a *Log out* button in the header; if the login ends while they are using the app, they are taken back to the login screen.
+- **Groups:** see your groups (only the ones you are a member of), start a new one by typing its name and the *other* members (one per line or separated by commas; you are added automatically).
 - **One group:** everything on one screen, loaded together so the numbers always agree. On a wide screen the page has two columns (balances and expenses; payment history and members); on a phone it is one column.
   - **Balances:** one card per member with a coloured initial, the balance in words (*is owed ₹x by the group*, *owes the group ₹x*, *is settled*) and what the suggested payments ask of that person (*Pays Bela ₹x*, *Gets ₹x from Asha*). A balance is a person's position with the whole group, after every expense and payment, not a debt to one person; the screen says so. Below the cards are the **suggested payments**, each with a button to record it.
   - **Expenses:** add one (description, amount in rupees, who paid, who shares it, split equally or by exact amounts), edit it, void it, show voided ones (a switch under the button), and see an expense's earlier versions. An expense that has been edited says so ("edited", or "edited 3 times"); the version number the API uses to detect conflicting changes is not shown.
   - **Payment history:** the recorded payments with their dates; a button opens the form to record another payment between two members (it is closed until asked for); a mistaken payment can be voided.
-  - **Members:** everyone in the group, and a box to add a member.
+  - **Members:** everyone in the group (your own entry says *(you)*), and a box to add a member *by name* (someone who does not use the app) or *by email* (someone who has registered; the group then appears in their list).
 - **Light and dark:** the page starts light. The button in the header switches to a dark version and back; the choice is remembered in the browser.
 
 For an equal split the form shows each person's share before saving, with any odd paise given to the first people in the list (for example ₹100.00 between three: ₹33.34, ₹33.33, ₹33.33). For an exact split it shows how much of the total has been given out.
@@ -51,6 +52,9 @@ client/
     App.jsx              the shell: provides the API client, shows the page for the address
     router.js            the two addresses (#/ and #/groups/<id>)
     api/client.js        the only place that knows the API's URLs
+    SessionContext.js    who is logged in, and what to do when the server says the login ended
+    hooks/useLoginState.js  finds out at start-up whether the browser is logged in
+    lib/auth.js          checks of the login and registration forms
     lib/money.js         rupee text <-> paise (the server's own rules), balances in words
     lib/forms.js         what the user typed -> what the API expects, and back
     lib/payments.js      what the suggested payments ask of one member
@@ -61,7 +65,7 @@ client/
     hooks/useAction.js   run something the user asked for; track busy / failed
     hooks/useTheme.js    light or dark, remembered in the browser
     styles.css           all the styling (colours are variables, so the dark version only changes them)
-    pages/               GroupsPage, GroupPage
+    pages/               AuthPage (log in / create account), GroupsPage, GroupPage
     components/          forms, lists, panels, small shared pieces
   test/                  the tests
 ```
@@ -86,7 +90,7 @@ jsdom is a simulation of a browser, not a browser. The pieces that cross from th
 
 ## Known limitations
 
-- **No login.** Anyone who can open the page can use every group; the API has no authentication either.
+- **Accounts are basic:** no email verification, no password reset, no way to leave or delete a group (see [accounts.md](accounts.md)). The login is a cookie the browser keeps; the client never sees or stores the session token (the cookie is `HttpOnly`) or the password after sending it.
 - **No live updates.** Changes made by other people appear after a reload (or after the next action), not instantly.
 - **Lists show at most 200 expenses and 200 payments** of a group; there is no paging.
 - **Rupees only**, typed as digits with at most two decimals (no thousands separators). Dates are shown in the Indian style (for example 14 Oct 2026) in the browser's time zone.

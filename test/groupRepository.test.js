@@ -78,8 +78,10 @@ test("createGroup stores the group and returns a plain object with string ids", 
   assert.deepEqual(memberNames(group), ["Asha", "Bela", "Chirag"]);
   for (const member of group.members) {
     assert.match(member.id, HEX_ID);
-    assert.deepEqual(Object.keys(member).sort(), ["id", "name"]);
+    assert.deepEqual(Object.keys(member).sort(), ["id", "name", "userId"]);
+    assert.equal(member.userId, null, "members created from names alone are not linked to an account");
   }
+  assert.equal(group.createdBy, null, "a group created without an account has no creator");
   assert.equal(new Set(group.members.map((member) => member.id)).size, 3, "member ids are distinct");
   assert.ok(group.createdAt instanceof Date);
   assert.ok(group.updatedAt instanceof Date);
@@ -90,7 +92,7 @@ test("createGroup returns plain objects, not Mongoose documents", async () => {
   assert.equal(Object.getPrototypeOf(group), Object.prototype);
   assert.equal(Object.getPrototypeOf(group.members), Array.prototype);
   assert.equal(Object.getPrototypeOf(group.members[0]), Object.prototype);
-  assert.deepEqual(Object.keys(group).sort(), ["createdAt", "id", "members", "name", "updatedAt"]);
+  assert.deepEqual(Object.keys(group).sort(), ["createdAt", "createdBy", "id", "members", "name", "updatedAt"]);
 });
 
 test("createGroup trims names and keeps the capitals the user typed", async () => {

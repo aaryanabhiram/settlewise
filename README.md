@@ -2,7 +2,7 @@
 
 A group-expense and settlement application for the MERN stack (MongoDB, Express, React, Node.js).
 
-The project is being built from the inside out. The first pieces are the parts that must be exactly right: money arithmetic, the rules for dividing an expense between people, the calculation of who is owed what, and a short list of payments that settles everyone. On top of that sits the storage layer in MongoDB: groups and their members, expenses that keep their edit history, settlements, and balances worked out from what is stored. A JSON HTTP API (Express) exposes all of it, and a web client (React) lets people use it.
+The project is being built from the inside out. The first pieces are the parts that must be exactly right: money arithmetic, the rules for dividing an expense between people, the calculation of who is owed what, and a short list of payments that settles everyone. On top of that sits the storage layer in MongoDB: groups and their members, expenses that keep their edit history, settlements, and balances worked out from what is stored. A JSON HTTP API (Express) exposes all of it, accounts decide who may see what, and a web client (React) lets people use it.
 
 ## Status
 
@@ -17,6 +17,7 @@ The project is being built from the inside out. The first pieces are the parts t
 | Expenses with versioned edits and history, settlements, balances from stored data | Done |
 | HTTP API (Express 5) with error mapping and runnable server | Done |
 | React web client (groups, expenses with edit history and conflict handling, settlements, balances) | Done |
+| Accounts: registration, login and logout, groups that belong to their members, access checks on every route | Done |
 | AI-assisted expense categorization | Not started |
 | Deployment | Not started |
 
@@ -166,6 +167,17 @@ src/api/app.js          builds the Express application
 src/api/routes.js       the endpoints
 src/api/requestParsing.js  reading the JSON body and query parameters
 src/api/errorHandling.js   turning errors into HTTP responses
+src/api/authRoutes.js   register, log in, log out, who am I; identifying the caller
+src/api/access.js       only members may use a group, its expenses and its settlements
+src/api/sameOrigin.js   refusing requests that another website caused
+src/auth/passwords.js   the rules for passwords, hashing (scrypt) and checking them
+src/auth/cookies.js     the session cookie
+src/auth/loginLimiter.js  slowing down password guessing
+src/accounts.js        registering and checking logins
+src/membership.js      who is in a group; adding people by name or email
+src/emails.js          the rule for email addresses
+src/db/userModel.js, src/db/userRepository.js  how accounts are stored
+src/db/sessionModel.js, src/db/sessionRepository.js  how login sessions are stored
 src/config.js          settings read from the environment
 src/startServer.js     connect to the database and start listening
 src/server.js          the program started by npm start
@@ -174,4 +186,4 @@ test/                   tests (node:test), a seeded random generator, a brute-fo
 docs/                   design notes
 ```
 
-Design notes: [money and splits](docs/money-and-splits.md) (accepted formats, remainder rule, limitations), [net balances](docs/net-balances.md) (sign convention, rules, why balances sum to zero, limitations), [debt simplification](docs/debt-simplification.md) (the greedy method, its guarantees and its limits), [groups and members](docs/persistence.md) (data model, rules, errors, the atomic add, limitations), [expenses, settlements and stored balances](docs/expenses-and-settlements.md) (versioned edits and history, voiding, settlements, how balances are derived, limitations), the [HTTP API](docs/http-api.md) (running it, endpoints, error format, limitations) and the [web client](docs/client.md) (running it, what it does, how it is built, tests, limitations).
+Design notes: [money and splits](docs/money-and-splits.md) (accepted formats, remainder rule, limitations), [net balances](docs/net-balances.md) (sign convention, rules, why balances sum to zero, limitations), [debt simplification](docs/debt-simplification.md) (the greedy method, its guarantees and its limits), [groups and members](docs/persistence.md) (data model, rules, errors, the atomic add, limitations), [expenses, settlements and stored balances](docs/expenses-and-settlements.md) (versioned edits and history, voiding, settlements, how balances are derived, limitations), the [HTTP API](docs/http-api.md) (running it, endpoints, error format, limitations) the [web client](docs/client.md) (running it, what it does, how it is built, tests, limitations) and [accounts and access](docs/accounts.md) (how registration, login, sessions and group access work, what is protected, limitations).

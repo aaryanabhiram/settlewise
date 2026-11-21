@@ -1,6 +1,6 @@
 {
   "name": "settlewise",
-  "version": "0.7.0",
+  "version": "0.9.0",
   "description": "Group expense splitting and settlement: integer-paise money, splits, net balances, debt simplification, MongoDB-backed groups, expenses and settlements, an HTTP API and a web client.",
   "private": true,
   "type": "module",

@@ -46,8 +46,11 @@ async function withSilencedErrorLog(action) {
 test("each AppError code gets its HTTP status and the standard body", () => {
   const cases = [
     [ErrorCode.INVALID_INPUT, 400],
+    [ErrorCode.UNAUTHENTICATED, 401],
+    [ErrorCode.FORBIDDEN, 403],
     [ErrorCode.NOT_FOUND, 404],
     [ErrorCode.CONFLICT, 409],
+    [ErrorCode.RATE_LIMITED, 429],
   ];
   for (const [code, status] of cases) {
     const { sent, nextCalls } = run(new AppError(code, "some message"));

@@ -76,6 +76,23 @@ export function createApiClient({ baseUrl = "", fetchImpl } = {}) {
   const idPart = (id) => encodeURIComponent(id);
 
   return {
+    // ----- accounts -----
+    // Registering also logs in. The login itself is the cookie the server sets; the browser keeps
+    // it and sends it back, so no method here deals with it.
+    async register({ email, displayName, password }) {
+      return (await request("POST", "/auth/register", { email, displayName, password })).user;
+    },
+    async login(email, password) {
+      return (await request("POST", "/auth/login", { email, password })).user;
+    },
+    async logout() {
+      await request("POST", "/auth/logout");
+    },
+    // The logged-in user; throws an ApiError with status 401 when nobody is logged in.
+    async getMe() {
+      return (await request("GET", "/auth/me")).user;
+    },
+
     // ----- groups and members -----
     async listGroups(limit) {
       return (await request("GET", `/groups${queryString({ limit })}`)).groups;
@@ -86,8 +103,13 @@ export function createApiClient({ baseUrl = "", fetchImpl } = {}) {
     getGroup(groupId) {
       return request("GET", `/groups/${idPart(groupId)}`);
     },
+    // Someone without an account, added by name.
     addMember(groupId, name) {
       return request("POST", `/groups/${idPart(groupId)}/members`, { name });
+    },
+    // Someone who has registered, added by email address; the group then appears in their list.
+    addMemberByEmail(groupId, email) {
+      return request("POST", `/groups/${idPart(groupId)}/members`, { email });
     },
 
     // ----- balances -----

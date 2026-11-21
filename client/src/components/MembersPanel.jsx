@@ -1,24 +1,35 @@
-// The members of a group, and a form to add one more.
+// The members of a group, and a form to add one more: either by name (someone who does not use
+// the application) or by email address (someone who has registered, so the group appears in their list).
 
 import { useId, useState } from "react";
 import { useApi } from "../ApiContext.js";
+import { useSession } from "../SessionContext.js";
 import { useAction } from "../hooks/useAction.js";
 import Avatar from "./Avatar.jsx";
 import ErrorBanner from "./ErrorBanner.jsx";
 
 export default function MembersPanel({ group, refresh }) {
   const api = useApi();
+  const { user } = useSession();
   const uid = useId();
-  const [name, setName] = useState("");
+  const [mode, setMode] = useState("name"); // "name" | "email"
+  const [text, setText] = useState("");
   const action = useAction();
+
+  const byEmail = mode === "email";
 
   async function handleSubmit(event) {
     event.preventDefault();
-    const result = await action.run(() => api.addMember(group.id, name));
+    const result = await action.run(() => (byEmail ? api.addMemberByEmail(group.id, text) : api.addMember(group.id, text)));
     if (result.ok) {
-      setName("");
+      setText("");
       refresh();
     }
+  }
+
+  function chooseMode(newMode) {
+    setMode(newMode);
+    setText("");
   }
 
   return (
@@ -29,13 +40,34 @@ export default function MembersPanel({ group, refresh }) {
           <li key={member.id} className="chip">
             <Avatar id={member.id} name={member.name} size="small" />
             {member.name}
+            {user !== null && member.userId === user.id && <span className="hint"> (you)</span>}
           </li>
         ))}
       </ul>
+
+      <div className="mode-switch" role="group" aria-label="How to add someone">
+        <button type="button" className="small" aria-pressed={!byEmail} onClick={() => chooseMode("name")}>
+          By name
+        </button>
+        <button type="button" className="small" aria-pressed={byEmail} onClick={() => chooseMode("email")}>
+          By email
+        </button>
+      </div>
+      <p className="hint">
+        {byEmail
+          ? "For someone who has registered: the group then shows up in their own list."
+          : "For someone who does not use the app: they are in the group's expenses, but cannot open it."}
+      </p>
       <form onSubmit={handleSubmit} className="inline-form" aria-label="Add a member">
-        <label htmlFor={`${uid}-name`}>New member</label>
-        <input id={`${uid}-name`} value={name} onChange={(event) => setName(event.target.value)} maxLength={60} />
-        <button type="submit" disabled={action.busy || name.trim() === ""}>
+        <label htmlFor={`${uid}-name`}>{byEmail ? "Their email" : "New member"}</label>
+        <input
+          id={`${uid}-name`}
+          type={byEmail ? "email" : "text"}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          maxLength={byEmail ? 254 : 60}
+        />
+        <button type="submit" disabled={action.busy || text.trim() === ""}>
           Add member
         </button>
       </form>

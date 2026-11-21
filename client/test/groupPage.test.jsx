@@ -4,7 +4,7 @@ import { describe, test, expect } from "vitest";
 import { screen, fireEvent, waitFor, within } from "@testing-library/react";
 import {
   ASHA, BELA, CHIRAG, GROUP_ID, SETTLEMENT_ID,
-  group, settlement, apiError, makeGroupScreenApi, renderGroupScreen,
+  group, settlement, apiError, makeGroupScreenApi, renderGroupScreen, user,
 } from "./helpers.jsx";
 
 describe("loading the screen", () => {
@@ -22,8 +22,8 @@ describe("loading the screen", () => {
 
   test("shows Loading first, and a link back to all groups", async () => {
     renderGroupScreen(makeGroupScreenApi());
-    expect(screen.getByRole("status").textContent).toBe("Loading…");
-    expect(screen.getByRole("link", { name: "← All groups" }).getAttribute("href")).toBe("#/");
+    expect(screen.getByRole("status").textContent).toBe("Loading…"); // first the login is checked, then the group is loaded
+    expect((await screen.findByRole("link", { name: "← All groups" })).getAttribute("href")).toBe("#/");
     await screen.findByRole("heading", { name: "Goa trip" });
   });
 
@@ -332,5 +332,89 @@ describe("members", () => {
 
     expect((await screen.findByRole("alert")).textContent).toBe('the group already has a member named "Asha"');
     expect(form.getByLabelText("New member").value).toBe("Asha");
+  });
+});
+
+describe("members and accounts", () => {
+  const linkedGroup = {
+    ...group,
+    members: [
+      { ...group.members[0], userId: user.id }, // Asha is the logged-in user
+      { ...group.members[1], userId: "d".repeat(24) }, // Bela has an account, but is someone else
+      { ...group.members[2], userId: null }, // Chirag is only a name
+    ],
+  };
+
+  test("the logged-in user's own entry says (you); nobody else's does", async () => {
+    const api = makeGroupScreenApi();
+    api.getGroup.mockResolvedValue(linkedGroup);
+    renderGroupScreen(api);
+
+    const chips = within(await screen.findByRole("list", { name: "Members" }));
+    const texts = chips.getAllByRole("listitem").map((item) => item.textContent.replace(/^[A-Z]/, "").trim());
+    expect(texts).toEqual(["Asha (you)", "Bela", "Chirag"]);
+  });
+
+  test("a group whose members are not linked to anyone shows no (you)", async () => {
+    renderGroupScreen(makeGroupScreenApi());
+    const chips = within(await screen.findByRole("list", { name: "Members" }));
+    expect(chips.queryByText(/\(you\)/)).toBeNull();
+  });
+
+  test("members can be added by name (the default) or by email, with an explanation of each", async () => {
+    renderGroupScreen(makeGroupScreenApi());
+    await screen.findByRole("form", { name: "Add a member" });
+    expect(screen.getByRole("button", { name: "By name" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "By email" }).getAttribute("aria-pressed")).toBe("false");
+    expect(screen.getByText(/does not use the app/)).toBeTruthy();
+    expect(screen.getByLabelText("New member").getAttribute("type")).toBe("text");
+
+    fireEvent.click(screen.getByRole("button", { name: "By email" }));
+    expect(screen.getByRole("button", { name: "By email" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByLabelText("Their email")).toBeTruthy();
+    expect(screen.getByLabelText("Their email").getAttribute("type")).toBe("email"); // phone keyboards offer the @ key
+    expect(screen.getByText(/has registered/)).toBeTruthy();
+    expect(screen.queryByLabelText("New member")).toBeNull();
+  });
+
+  test("adding by email sends the address to the email route, clears the box and loads again", async () => {
+    const api = makeGroupScreenApi();
+    api.addMemberByEmail.mockResolvedValue(linkedGroup);
+    renderGroupScreen(api);
+    await screen.findByRole("form", { name: "Add a member" });
+    fireEvent.click(screen.getByRole("button", { name: "By email" }));
+
+    const box = screen.getByLabelText("Their email");
+    fireEvent.change(box, { target: { value: "bela@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add member" }));
+
+    await waitFor(() => expect(api.addMemberByEmail).toHaveBeenCalledWith(GROUP_ID, "bela@example.com"));
+    expect(api.addMember).not.toHaveBeenCalled();
+    await waitFor(() => expect(api.getGroup).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(box.value).toBe(""));
+  });
+
+  test("an address nobody registered shows the server's message and keeps what was typed", async () => {
+    const api = makeGroupScreenApi();
+    api.addMemberByEmail.mockRejectedValue(apiError(404, "not_found", "nobody has registered with that email address; add the person by name instead"));
+    renderGroupScreen(api);
+    await screen.findByRole("form", { name: "Add a member" });
+    fireEvent.click(screen.getByRole("button", { name: "By email" }));
+    fireEvent.change(screen.getByLabelText("Their email"), { target: { value: "nobody@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add member" }));
+
+    expect((await screen.findByRole("alert")).textContent).toMatch(/nobody has registered/);
+    expect(screen.getByLabelText("Their email").value).toBe("nobody@example.com");
+  });
+
+  test("switching how to add clears the box, and the button is disabled while the box is empty in either mode", async () => {
+    renderGroupScreen(makeGroupScreenApi());
+    await screen.findByRole("form", { name: "Add a member" });
+    fireEvent.change(screen.getByLabelText("New member"), { target: { value: "Dina" } });
+    fireEvent.click(screen.getByRole("button", { name: "By email" }));
+    expect(screen.getByLabelText("Their email").value).toBe("");
+    expect(screen.getByRole("button", { name: "Add member" }).disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("Their email"), { target: { value: "x@example.com" } });
+    expect(screen.getByRole("button", { name: "Add member" }).disabled).toBe(false);
   });
 });
