@@ -20,6 +20,7 @@ import { checkId } from "./ids.js";
 import { AppError, ErrorCode } from "../errors.js";
 import { normalizeDescription } from "../names.js";
 import { splitByExact } from "../splits.js";
+import { assertNobodyHasLeft } from "../memberRules.js";
 
 export const MAX_EDITS_PER_EXPENSE = 100;
 export const MAX_EXPENSES_PER_LIST = 200;
@@ -70,7 +71,8 @@ function toPlainExpense(stored, includeHistory) {
 // Checks the content of an expense against the members of its group and
 // returns the cleaned content to store. The money rules (non-negative whole
 // paise, shares that add up exactly, no duplicate participants) come from
-// splitByExact; this function adds the rules that need the group.
+// splitByExact; this function adds the rules that need the group: everybody named is a
+// member, and nobody named has left the group.
 function prepareExpense(group, input) {
   if (input === null || typeof input !== "object") {
     throw invalidInput("expense must be an object with description, payerId, totalPaise and shares");
@@ -99,6 +101,8 @@ function prepareExpense(group, input) {
     throw invalidInput("total must be greater than zero");
   }
 
+  assertNobodyHasLeft(group, [input.payerId, ...shares.map((share) => share.memberId)]);
+
   return { description, payerId: input.payerId, totalPaise: input.totalPaise, shares };
 }
 
@@ -122,6 +126,11 @@ function problemWithChange(stored, expenseId, expectedVersion, isEdit) {
     return new AppError(ErrorCode.CONFLICT, `the expense has already been edited ${MAX_EDITS_PER_EXPENSE} times`);
   }
   return null;
+}
+
+// Everybody a stored expense names: its payer and its participants.
+function peopleIn(stored) {
+  return [stored.payerId, ...stored.shares.map((share) => share.memberId)];
 }
 
 // The content an expense has now, as an entry for `history`.
@@ -180,6 +189,7 @@ export async function updateExpense(expenseId, expectedVersion, input) {
   }
 
   const group = await getGroup(String(before.groupId));
+  assertNobodyHasLeft(group, peopleIn(before)); // the old content too: it is replaced, not kept
   const content = prepareExpense(group, input);
 
   // The filter asks MongoDB to apply the change only if the version is still
@@ -215,6 +225,9 @@ export async function voidExpense(expenseId, expectedVersion) {
   if (problem !== null) {
     throw problem;
   }
+  // Voiding takes the expense out of the balances, which would change the balance of anyone
+  // in it; for someone who left, that would undo the "settled up" they left with.
+  assertNobodyHasLeft(await getGroup(String(before.groupId)), peopleIn(before));
 
   // Same reasoning as in updateExpense: a matching version is all that is needed.
   const updated = await Expense.findOneAndUpdate(

@@ -44,7 +44,10 @@ test("POST /groups creates a group: 201, a Location header and the group as JSON
   assert.deepEqual(group.members.map((member) => member.name), ["Asha", "Bela"]);
   for (const member of group.members) {
     assert.match(member.id, HEX_ID);
-    assert.deepEqual(Object.keys(member).sort(), ["id", "name", "userId"]);
+    assert.deepEqual(Object.keys(member).sort(), ["hidden", "id", "left", "leftAt", "name", "userId"]);
+    assert.equal(member.left, false);
+    assert.equal(member.leftAt, null);
+    assert.equal(member.hidden, false);
   }
   assert.deepEqual(Object.keys(group).sort(), ["createdAt", "createdBy", "id", "members", "name", "updatedAt"]);
 

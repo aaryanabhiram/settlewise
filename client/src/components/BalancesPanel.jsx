@@ -3,12 +3,13 @@
 
 import { useApi } from "../ApiContext.js";
 import { useAction } from "../hooks/useAction.js";
+import { balancesToShow } from "../lib/members.js";
 import { describeBalance, formatPaise } from "../lib/money.js";
 import { paymentLinesFor } from "../lib/payments.js";
 import Avatar from "./Avatar.jsx";
 import ErrorBanner from "./ErrorBanner.jsx";
 
-export default function BalancesPanel({ group, balances, payments, refresh }) {
+export default function BalancesPanel({ group, balances, payments, readOnly = false, refresh }) {
   const api = useApi();
   const action = useAction();
 
@@ -27,7 +28,7 @@ export default function BalancesPanel({ group, balances, payments, refresh }) {
         payments below settle everyone.
       </p>
       <ul className="member-cards" aria-label="Balances">
-        {balances.map((entry) => {
+        {balancesToShow(group, balances).map((entry) => {
           const described = describeBalance(entry.balancePaise);
           return (
             <li key={entry.memberId} className={`member-card ${described.kind}`}>
@@ -58,9 +59,11 @@ export default function BalancesPanel({ group, balances, payments, refresh }) {
               <span className="payment-text">
                 {nameOf(payment.fromMemberId)} pays {nameOf(payment.toMemberId)} {formatPaise(payment.amountPaise)}
               </span>
-              <button type="button" className="small" disabled={action.busy} onClick={() => recordPayment(payment)}>
-                Record this payment
-              </button>
+              {!readOnly && (
+                <button type="button" className="small" disabled={action.busy} onClick={() => recordPayment(payment)}>
+                  Record this payment
+                </button>
+              )}
             </li>
           ))}
         </ul>

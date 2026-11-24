@@ -108,7 +108,7 @@ test("an unknown path is 404 not_found in the same error shape", async () => {
 
 test("a method a route does not offer is also 404 not_found", async () => {
   const { group } = await createGroupViaApi(call);
-  assertError(await call("DELETE", `/groups/${group.id}`), 404, "not_found", /there is no route for DELETE/);
+  assertError(await call("PATCH", `/groups/${group.id}`, {}), 404, "not_found", /there is no route for PATCH/);
   assertError(await call("PUT", "/groups", {}), 404, "not_found", /there is no route for PUT \/groups/);
   assertError(await call("POST", "/health", {}), 404, "not_found", /there is no route/);
 });

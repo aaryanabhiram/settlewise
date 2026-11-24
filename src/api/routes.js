@@ -5,18 +5,29 @@
 // passes a rejected promise to the error handler.
 //
 // Everything here is behind the login check (app.js), so `req.user` is always the logged-in user.
+// Reading needs membership (groupForMember); changing needs a member who is still in the group
+// (groupForActiveMember and its relatives). Leaving, removing, deleting and taking a group off
+// one's list check their own rules (lifecycle.js, db/groupDeletion.js).
 //
 // Lists are returned inside an object ({ "groups": [...] }) so that fields can
 // be added later without breaking clients.
 
 import express from "express";
 
-import { createGroup, listGroups } from "../db/groupRepository.js";
+import { createGroup, hideGroupForUser, listGroups } from "../db/groupRepository.js";
+import { deleteGroupAndRecords } from "../db/groupDeletion.js";
 import { createExpense, listExpenses, updateExpense, voidExpense } from "../db/expenseRepository.js";
 import { recordSettlement, listSettlements, voidSettlement } from "../db/settlementRepository.js";
 import { getGroupBalances, getSuggestedPayments } from "../db/groupBalances.js";
 import { addPersonToGroup } from "../membership.js";
-import { expenseForMember, groupForMember, settlementForMember } from "./access.js";
+import { addBackMember, leaveGroup, removeMember } from "../lifecycle.js";
+import {
+  expenseForActiveMember,
+  expenseForMember,
+  groupForActiveMember,
+  groupForMember,
+  settlementForActiveMember,
+} from "./access.js";
 import { bodyOf, limitFrom, includeVoidedFrom } from "./requestParsing.js";
 
 export function createRouter() {
@@ -44,9 +55,41 @@ export function createRouter() {
   // The body is { "name": "..." } for a person without an account, or { "email": "..." } for
   // someone who has registered.
   router.post("/groups/:groupId/members", async (req, res) => {
-    await groupForMember(req.user.id, req.params.groupId);
+    await groupForActiveMember(req.user.id, req.params.groupId);
     const group = await addPersonToGroup(req.params.groupId, bodyOf(req));
     res.status(201).json(group);
+  });
+
+  // The caller leaves the group (allowed when their balance is zero). They can still read it.
+  router.post("/groups/:groupId/leave", async (req, res) => {
+    await groupForMember(req.user.id, req.params.groupId);
+    res.json(await leaveGroup(req.params.groupId, req.user.id));
+  });
+
+  // The group's leader removes another member (allowed when that member's balance is zero).
+  router.post("/groups/:groupId/members/:memberId/remove", async (req, res) => {
+    await groupForMember(req.user.id, req.params.groupId);
+    res.json(await removeMember(req.params.groupId, req.params.memberId, req.user.id));
+  });
+
+  // The group's leader brings back a member who left or was removed.
+  router.post("/groups/:groupId/members/:memberId/add-back", async (req, res) => {
+    await groupForMember(req.user.id, req.params.groupId);
+    res.json(await addBackMember(req.params.groupId, req.params.memberId, req.user.id));
+  });
+
+  // Someone who left takes the group off their own list; the others keep it.
+  router.post("/groups/:groupId/hide", async (req, res) => {
+    await groupForMember(req.user.id, req.params.groupId);
+    await hideGroupForUser(req.params.groupId, req.user.id);
+    res.json({ hidden: true });
+  });
+
+  // The group's leader deletes the group, with all its expenses and payments, for everybody.
+  router.delete("/groups/:groupId", async (req, res) => {
+    await groupForMember(req.user.id, req.params.groupId);
+    await deleteGroupAndRecords(req.params.groupId, req.user.id);
+    res.json({ deleted: true });
   });
 
   // ----- balances (worked out from the stored records) -----
@@ -64,7 +107,7 @@ export function createRouter() {
   // ----- expenses -----
 
   router.post("/groups/:groupId/expenses", async (req, res) => {
-    await groupForMember(req.user.id, req.params.groupId);
+    await groupForActiveMember(req.user.id, req.params.groupId);
     const expense = await createExpense(req.params.groupId, bodyOf(req));
     res.status(201).location(`/expenses/${expense.id}`).json(expense);
   });
@@ -86,20 +129,20 @@ export function createRouter() {
   // version the client was looking at. A stale version is answered with 409.
   router.put("/expenses/:expenseId", async (req, res) => {
     const body = bodyOf(req);
-    await expenseForMember(req.user.id, req.params.expenseId);
+    await expenseForActiveMember(req.user.id, req.params.expenseId);
     res.json(await updateExpense(req.params.expenseId, body.expectedVersion, body));
   });
 
   router.post("/expenses/:expenseId/void", async (req, res) => {
     const body = bodyOf(req);
-    await expenseForMember(req.user.id, req.params.expenseId);
+    await expenseForActiveMember(req.user.id, req.params.expenseId);
     res.json(await voidExpense(req.params.expenseId, body.expectedVersion));
   });
 
   // ----- settlements -----
 
   router.post("/groups/:groupId/settlements", async (req, res) => {
-    await groupForMember(req.user.id, req.params.groupId);
+    await groupForActiveMember(req.user.id, req.params.groupId);
     const settlement = await recordSettlement(req.params.groupId, bodyOf(req));
     res.status(201).location(`/settlements/${settlement.id}`).json(settlement);
   });
@@ -114,7 +157,7 @@ export function createRouter() {
   });
 
   router.post("/settlements/:settlementId/void", async (req, res) => {
-    await settlementForMember(req.user.id, req.params.settlementId);
+    await settlementForActiveMember(req.user.id, req.params.settlementId);
     res.json(await voidSettlement(req.params.settlementId));
   });
 

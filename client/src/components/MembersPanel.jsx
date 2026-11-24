@@ -1,16 +1,19 @@
 // The members of a group, and a form to add one more: either by name (someone who does not use
 // the application) or by email address (someone who has registered, so the group appears in their list).
+//
+// Members who left the group stay in the list, marked "(left)". The group's leader can remove a
+// member and add them back.
 
 import { useId, useState } from "react";
 import { useApi } from "../ApiContext.js";
 import { useSession } from "../SessionContext.js";
 import { useAction } from "../hooks/useAction.js";
 import Avatar from "./Avatar.jsx";
+import ConfirmButton from "./ConfirmButton.jsx";
 import ErrorBanner from "./ErrorBanner.jsx";
 
-export default function MembersPanel({ group, refresh }) {
+function AddMemberForm({ group, refresh }) {
   const api = useApi();
-  const { user } = useSession();
   const uid = useId();
   const [mode, setMode] = useState("name"); // "name" | "email"
   const [text, setText] = useState("");
@@ -33,18 +36,7 @@ export default function MembersPanel({ group, refresh }) {
   }
 
   return (
-    <section className="panel" aria-labelledby="members-heading">
-      <h3 id="members-heading">Members</h3>
-      <ul className="chips" aria-label="Members">
-        {group.members.map((member) => (
-          <li key={member.id} className="chip">
-            <Avatar id={member.id} name={member.name} size="small" />
-            {member.name}
-            {user !== null && member.userId === user.id && <span className="hint"> (you)</span>}
-          </li>
-        ))}
-      </ul>
-
+    <div>
       <div className="mode-switch" role="group" aria-label="How to add someone">
         <button type="button" className="small" aria-pressed={!byEmail} onClick={() => chooseMode("name")}>
           By name
@@ -72,6 +64,60 @@ export default function MembersPanel({ group, refresh }) {
         </button>
       </form>
       <ErrorBanner error={action.error} />
+    </div>
+  );
+}
+
+// `leader`: the user created the group, so they can remove members and add them back.
+// `readOnly`: the user left the group, so they can only look.
+export default function MembersPanel({ group, leader = false, readOnly = false, refresh }) {
+  const api = useApi();
+  const { user } = useSession();
+  const action = useAction(); // removing and adding back
+
+  async function changeMember(task) {
+    const result = await action.run(task);
+    if (result.ok) refresh();
+  }
+
+  return (
+    <section className="panel" aria-labelledby="members-heading">
+      <h3 id="members-heading">Members</h3>
+      <ul className="chips" aria-label="Members">
+        {group.members.map((member) => {
+          const isYou = user !== null && member.userId === user.id;
+          return (
+            <li key={member.id} className={member.left ? "chip left" : "chip"}>
+              <Avatar id={member.id} name={member.name} size="small" />
+              {member.name}
+              {isYou && <span className="hint"> (you)</span>}
+              {member.left && <span className="hint"> (left)</span>}
+              {leader && !readOnly && !isYou && !member.left && (
+                <ConfirmButton
+                  label="Remove"
+                  accessibleName={`Remove ${member.name}`}
+                  confirmLabel="Yes, remove"
+                  onConfirm={() => changeMember(() => api.removeMember(group.id, member.id))}
+                  disabled={action.busy}
+                />
+              )}
+              {leader && member.left && (
+                <button
+                  type="button"
+                  className="small"
+                  aria-label={`Add back ${member.name}`}
+                  disabled={action.busy}
+                  onClick={() => changeMember(() => api.addBackMember(group.id, member.id))}
+                >
+                  Add back
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <ErrorBanner error={action.error} />
+      {!readOnly && <AddMemberForm group={group} refresh={refresh} />}
     </section>
   );
 }

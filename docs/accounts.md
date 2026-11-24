@@ -8,6 +8,7 @@ Groups belong to people. This note describes how a person gets an account, how t
 - A **group** records the user who created it (`createdBy`). Its **members** are what expenses and payments refer to. A member is either **linked to a user** (`userId` is that user's id) or **only a name** (`userId` is `null`): a friend who does not use the application. Both can pay and share expenses; only linked members can open the group.
 - **Being a member means** having a linked member in the group. The creator is the first member. Further people are added by a member, by name or by email address; adding by email links the group to that person's account, and it then appears in their list.
 - **Everything about a group is for its members only**: the group, its balances and suggested payments, its expenses (with their history) and its settlements. A person who is not a member gets "not found", exactly as if the thing did not exist, so the answers do not reveal which groups exist.
+- **Leaving.** A member can leave a group when they are settled up; they then stay in the member list marked as having left, can still read the group, and cannot change it. The group's creator is its **leader**: the leader can remove members, bring them back and delete the group. A member who left can take the group off their own list, after which it answers "not found" to them as to a stranger. The rules are in [group-lifecycle.md](group-lifecycle.md).
 
 ## Passwords
 
@@ -46,7 +47,7 @@ Because a browser attaches the cookie to every request, a page on another websit
 - **The login limit is kept in the server's memory**: it is forgotten when the server restarts and would not be shared between several servers. Registering is not rate limited.
 - **Finding people by email:** a logged-in member who adds somebody by email learns whether that address has an account.
 - **No HTTPS is provided.** Passwords and the cookie travel in clear text unless a deployment puts HTTPS in front and sets `COOKIE_SECURE=true`.
-- **No roles:** every member of a group can do everything in it, including adding people. There is no way to leave a group, remove a member or delete a group.
+- **Only two roles:** the leader and ordinary members. Every member who is still in a group can add people, expenses and payments, and edit or void them. Leadership cannot be handed over and the leader cannot leave.
 - **Groups created before accounts existed** (in a database made by an older version) have no members linked to accounts, so nobody can open them. There is no migration.
-- **Check then act:** a request first checks that the caller is a member and then does its work as separate steps. That is fine while nobody can be removed from a group; it would have to be reconsidered if removal is ever added.
+- **Check then act:** a request first checks that the caller is a member and then does its work as separate steps, so a request that arrives while the caller is being removed from the group may still be served once. The changes to a member themselves (leaving, being removed, coming back) are single atomic updates; the rule that a member must be settled up to leave is a check made just before, not a lock (see [group-lifecycle.md](group-lifecycle.md)).
 - The reading of a member's identity is trusted to the cookie alone; there is no second factor and no list of a user's active sessions.

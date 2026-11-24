@@ -685,3 +685,30 @@ button:disabled {
     flex-wrap: wrap;
   }
 }
+
+/* ---------- Leaving, removing, deleting ---------- */
+
+.chip.left {
+  border-style: dashed;
+  opacity: 0.8;
+}
+
+.chip .confirm,
+.chip button {
+  margin-left: 0.35rem;
+}
+
+.group-actions {
+  margin-top: 0.75rem;
+}
+
+.notice {
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 0.9rem;
+  padding: 0.75rem 1rem;
+}
+
+.notice p {
+  margin: 0 0 0.35rem;
+}

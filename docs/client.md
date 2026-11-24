@@ -35,7 +35,8 @@ In development the browser talks only to the Vite server. It passes the API's pa
   - **Balances:** one card per member with a coloured initial, the balance in words (*is owed ₹x by the group*, *owes the group ₹x*, *is settled*) and what the suggested payments ask of that person (*Pays Bela ₹x*, *Gets ₹x from Asha*). A balance is a person's position with the whole group, after every expense and payment, not a debt to one person; the screen says so. Below the cards are the **suggested payments**, each with a button to record it.
   - **Expenses:** add one (description, amount in rupees, who paid, who shares it, split equally or by exact amounts), edit it, void it, show voided ones (a switch under the button), and see an expense's earlier versions. An expense that has been edited says so ("edited", or "edited 3 times"); the version number the API uses to detect conflicting changes is not shown.
   - **Payment history:** the recorded payments with their dates; a button opens the form to record another payment between two members (it is closed until asked for); a mistaken payment can be voided.
-  - **Members:** everyone in the group (your own entry says *(you)*), and a box to add a member *by name* (someone who does not use the app) or *by email* (someone who has registered; the group then appears in their list).
+  - **Members:** everyone in the group (your own entry says *(you)*; someone who left says *(left)*), and a box to add a member *by name* (someone who does not use the app) or *by email* (someone who has registered; the group then appears in their list). The group's leader also sees *Remove* next to each member and *Add back* next to each member who left.
+  - **Leaving and deleting:** under the group's name, an ordinary member sees *Leave group* (it works when they are settled up; otherwise the screen shows why), and the leader sees *Delete group* (it asks first, and deletes the group and its records for everybody). Someone who left sees the group in read-only form: a note, the history, and *Remove from my list*; nothing can be added or changed, and the people who left are no longer offered when choosing who paid or who shares. An expense or payment that names someone who left cannot be edited or voided, and says so. The list of groups marks the ones you left.
 - **Light and dark:** the page starts light. The button in the header switches to a dark version and back; the choice is remembered in the browser.
 
 For an equal split the form shows each person's share before saving, with any odd paise given to the first people in the list (for example ₹100.00 between three: ₹33.34, ₹33.33, ₹33.33). For an exact split it shows how much of the total has been given out.
@@ -59,6 +60,7 @@ client/
     lib/forms.js         what the user typed -> what the API expects, and back
     lib/payments.js      what the suggested payments ask of one member
     lib/edits.js         how to say that an expense was edited, from its version
+    lib/members.js       who is still in a group, who the user is in it, who leads it
     lib/avatars.js       a member's initial and colour
     lib/dates.js         dates in the Indian style (14 Oct 2026)
     hooks/useLoad.js     load data when a component appears; reload on request
@@ -84,13 +86,13 @@ Choices worth knowing:
 
 ## Tests
 
-The client's tests use Vitest with jsdom and React Testing Library. They cover the form and money logic, the avatar, date and suggested-payment helpers, the router, the API client (with a stand-in for `fetch`), the hooks (including the theme), and every screen: loading, empty and failed states, creating groups, adding, editing, voiding and viewing the history of expenses, conflicts, recording and voiding payments, and adding members. Screens are tested against a stand-in for the API with the same methods.
+The client's tests use Vitest with jsdom and React Testing Library. They cover the form and money logic, the avatar, date and suggested-payment helpers, the router, the API client (with a stand-in for `fetch`), the hooks (including the theme), and every screen: loading, empty and failed states, creating groups, adding, editing, voiding and viewing the history of expenses, conflicts, recording and voiding payments, adding members, and leaving, removing, adding back, taking a group off the list and deleting it. Screens are tested against a stand-in for the API with the same methods.
 
 jsdom is a simulation of a browser, not a browser. The pieces that cross from the client to the real server are tested separately, in the server's own test suite, by running the client's API wrapper and form logic against the real API and a real database.
 
 ## Known limitations
 
-- **Accounts are basic:** no email verification, no password reset, no way to leave or delete a group (see [accounts.md](accounts.md)). The login is a cookie the browser keeps; the client never sees or stores the session token (the cookie is `HttpOnly`) or the password after sending it.
+- **Accounts are basic:** no email verification, no password reset, no way to hand over a group's leadership (see [accounts.md](accounts.md) and [group-lifecycle.md](group-lifecycle.md)). The login is a cookie the browser keeps; the client never sees or stores the session token (the cookie is `HttpOnly`) or the password after sending it.
 - **No live updates.** Changes made by other people appear after a reload (or after the next action), not instantly.
 - **Lists show at most 200 expenses and 200 payments** of a group; there is no paging.
 - **Rupees only**, typed as digits with at most two decimals (no thousands separators). Dates are shown in the Indian style (for example 14 Oct 2026) in the browser's time zone.

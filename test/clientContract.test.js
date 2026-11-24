@@ -246,3 +246,43 @@ test("the client's logout ends the session on the server: a copied cookie no lon
   });
   await assert.rejects(thief.getMe(), (error) => error.status === 401);
 });
+
+test("the group lifecycle through the client: leave, read-only, remove, add back, take off the list, delete", async () => {
+  const { api: asha } = newBrowser();
+  const { api: bela } = newBrowser();
+  await asha.register({ email: "asha.l@example.com", displayName: "Asha", password: TEST_PASSWORD });
+  await bela.register({ email: "bela.l@example.com", displayName: "Bela", password: TEST_PASSWORD });
+
+  const group = await asha.createGroup("Lifecycle trip", ["Dev"]);
+  const withBela = await asha.addMemberByEmail(group.id, "bela.l@example.com");
+  const [ashaId, devId, belaId] = withBela.members.map((member) => member.id);
+  await asha.createExpense(group.id, { description: "Dinner", payerId: ashaId, totalPaise: 900, shares: splitEqually(900, [ashaId, belaId]) });
+
+  // Bela owes money, so she cannot leave; after paying she can
+  await assert.rejects(bela.leaveGroup(group.id), (error) => error.status === 409 && /not settled up/.test(error.message));
+  await bela.recordSettlement(group.id, { fromMemberId: belaId, toMemberId: ashaId, amountPaise: 450 });
+  const afterLeaving = await bela.leaveGroup(group.id);
+  assert.deepEqual(afterLeaving.members.map((member) => member.left), [false, false, true]);
+
+  // she can read the group but not change it
+  assert.equal((await bela.getGroup(group.id)).name, "Lifecycle trip");
+  assert.equal((await bela.listExpenses(group.id)).length, 1);
+  await assert.rejects(bela.createExpense(group.id, { description: "x", payerId: ashaId, totalPaise: 100, shares: splitEqually(100, [ashaId]) }), (error) => error.status === 403);
+
+  // the leader removes Dev, adds him back, and cannot be removed or leave
+  assert.equal((await asha.removeMember(group.id, devId)).members[1].left, true);
+  assert.equal((await asha.addBackMember(group.id, devId)).members[1].left, false);
+  await assert.rejects(asha.removeMember(group.id, ashaId), (error) => error.status === 403);
+  await assert.rejects(asha.leaveGroup(group.id), (error) => error.status === 403);
+
+  // Bela takes the group off her list; it stays for Asha
+  assert.deepEqual(await bela.hideGroup(group.id), { hidden: true });
+  assert.deepEqual(await bela.listGroups(), []);
+  await assert.rejects(bela.getGroup(group.id), (error) => error.status === 404);
+  assert.deepEqual((await asha.listGroups()).map((g) => g.id), [group.id]);
+
+  // the leader deletes the group
+  assert.deepEqual(await asha.deleteGroup(group.id), { deleted: true });
+  assert.deepEqual(await asha.listGroups(), []);
+  await assert.rejects(asha.getGroup(group.id), (error) => error.status === 404);
+});

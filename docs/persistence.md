@@ -10,7 +10,8 @@ One MongoDB collection, `groups`. One document per group, with the members embed
 {
   _id: ObjectId,
   name: "Goa trip",
-  members: [ { _id: ObjectId, name: "Asha", nameKey: "asha" }, ... ],
+  members: [ { _id: ObjectId, name: "Asha", nameKey: "asha", userId: ObjectId | null, leftAt: Date | null, hidden: Boolean }, ... ],
+  createdBy: ObjectId | null,
   createdAt: Date,
   updatedAt: Date
 }
@@ -22,22 +23,28 @@ One MongoDB collection, `groups`. One document per group, with the members embed
 
 **`nameKey`.** The lower-case form of the member's name. It exists so that "Asha" and "asha" count as the same name within one group.
 
-There are no indexes besides the default one on `_id`.
+`userId` is the account a member is (or `null`), `leftAt` is when a member left the group (or `null`), `hidden` is true once a member who left took the group off their own list, and `createdBy` is the account that created the group; see [accounts.md](accounts.md) and [group-lifecycle.md](group-lifecycle.md). Besides the default index on `_id` there is one on `members.userId`, for "the groups this account belongs to".
 
 ## The functions
 
 All in `src/db/groupRepository.js`. All return plain objects (never Mongoose documents):
 
 ```js
-{ id, name, members: [{ id, name }], createdAt, updatedAt }
+{ id, name, members: [{ id, name, userId, left, leftAt, hidden }], createdBy, createdAt, updatedAt }
 ```
 
 | Function | What it does |
 |---|---|
-| `createGroup(name, memberNames)` | Validates, stores, returns the new group. 1 to 50 member names. |
+| `createGroup(name, memberNames, creator = null)` | Validates, stores, returns the new group. 1 to 50 member names. With a `creator` (`{ id, displayName }`) the creator is the first member, linked to their account, and `memberNames` names the others (it may be empty or left out). |
 | `getGroup(groupId)` | Returns one group. |
-| `listGroups(limit = 20)` | Newest first. `limit` is a whole number from 1 to 100. |
-| `addMember(groupId, name)` | Adds one member and returns the updated group. |
+| `listGroups(limit = 20, memberUserId = null)` | Newest first. `limit` is a whole number from 1 to 100. With a `memberUserId` only the groups that account belongs to, leaving out those it took off its own list. |
+| `addMember(groupId, name)` | Adds one member who is only a name and returns the updated group. |
+| `addUserMember(groupId, user)` | Adds a registered user as a member linked to their account. |
+| `markMemberLeft(groupId, memberId)` | Marks a member as having left (they leave, or the group's leader removes them). |
+| `reactivateMember(groupId, memberId)` | Brings back a member who left, with the same id. |
+| `hideGroupForUser(groupId, userId)` | Takes the group off the list of an account that has left it. |
+
+The rules for who may leave, remove or bring back someone are in `src/lifecycle.js` ([group-lifecycle.md](group-lifecycle.md)); deleting a group with its expenses and payments is `deleteGroupAndRecords` in `src/db/groupDeletion.js`.
 
 Connection helpers are in `src/db/connection.js` (`connectToDatabase(uri)`, `disconnectFromDatabase()`).
 
@@ -57,7 +64,7 @@ Every failure of these functions is an `AppError` with a `code`:
 |---|---|---|
 | `invalid_input` | The input is unacceptable | bad name, bad id, bad limit, empty or duplicate member names in one `createGroup` call |
 | `not_found` | The input is fine but names nothing stored | a well-formed group id that does not exist |
-| `conflict` | The input clashes with what is stored | `addMember` with a name already in the group, or to a full group |
+| `conflict` | The input clashes with what is stored | `addMember` with a name already in the group, or to a full group; `markMemberLeft` for a member who already left |
 
 The code lets a later HTTP layer choose a status without reading messages. Messages are free text.
 
@@ -83,8 +90,8 @@ Tests run against a real MongoDB server started for the test file by `mongodb-me
 
 ## Known limitations
 
-- Members cannot be renamed or removed, and groups cannot be renamed or deleted. Removing a member needs a rule for members who already appear in expenses, which do not exist yet.
-- No users or authentication: anyone who can call these functions can read and change any group.
+- Members cannot be renamed, and groups cannot be renamed. A member can leave or be removed only when settled up and then stays in the list marked as having left, because expenses and payments refer to members; a group can be deleted by its leader ([group-lifecycle.md](group-lifecycle.md)).
+- The repository functions do not check who is calling: that is done one layer up, in `src/api/access.js` ([accounts.md](accounts.md)).
 - `listGroups` returns the newest groups up to a limit; it has no paging offset.
 - Names are compared with plain lower-casing, not full Unicode case folding or locale rules.
 - No multi-document transactions are used; none are needed for what is stored so far.

@@ -6,6 +6,7 @@ import { useApi } from "../ApiContext.js";
 import { useAction } from "../hooks/useAction.js";
 import { buildSettlementPayload, emptySettlementForm } from "../lib/forms.js";
 import { formatDate } from "../lib/dates.js";
+import { membersStillIn, namesOfMembersWhoLeft } from "../lib/members.js";
 import { formatPaise } from "../lib/money.js";
 import Avatar from "./Avatar.jsx";
 import ConfirmButton from "./ConfirmButton.jsx";
@@ -14,13 +15,14 @@ import ErrorBanner, { ProblemList } from "./ErrorBanner.jsx";
 function SettlementForm({ group, onRecorded, onCancel }) {
   const api = useApi();
   const uid = useId();
-  const [form, setForm] = useState(emptySettlementForm(group.members));
+  const members = membersStillIn(group);
+  const [form, setForm] = useState(emptySettlementForm(members));
   const [problems, setProblems] = useState([]);
   const action = useAction();
 
   async function handleSubmit(event) {
     event.preventDefault();
-    const built = buildSettlementPayload(form, group.members);
+    const built = buildSettlementPayload(form, members);
     if (!built.ok) {
       setProblems(built.errors);
       return;
@@ -32,7 +34,7 @@ function SettlementForm({ group, onRecorded, onCancel }) {
     }
   }
 
-  const memberOptions = group.members.map((member) => (
+  const memberOptions = members.map((member) => (
     <option key={member.id} value={member.id}>
       {member.name}
     </option>
@@ -70,7 +72,7 @@ function SettlementForm({ group, onRecorded, onCancel }) {
   );
 }
 
-export default function SettlementsPanel({ group, settlements, refresh }) {
+export default function SettlementsPanel({ group, settlements, readOnly = false, refresh }) {
   const api = useApi();
   const voidAction = useAction();
   const [adding, setAdding] = useState(false);
@@ -92,9 +94,11 @@ export default function SettlementsPanel({ group, settlements, refresh }) {
       {adding ? (
         <SettlementForm group={group} onRecorded={recorded} onCancel={() => setAdding(false)} />
       ) : (
-        <button type="button" className="primary" onClick={() => setAdding(true)}>
-          Record a payment
-        </button>
+        !readOnly && (
+          <button type="button" className="primary" onClick={() => setAdding(true)}>
+            Record a payment
+          </button>
+        )
       )}
       <ErrorBanner error={voidAction.error} />
       {settlements.length === 0 ? (
@@ -110,7 +114,9 @@ export default function SettlementsPanel({ group, settlements, refresh }) {
                 </span>
                 <span className="hint">{formatDate(settlement.createdAt)}</span>
               </div>
-              <ConfirmButton label="Void" confirmLabel="Yes, void it" onConfirm={() => voidSettlement(settlement)} disabled={voidAction.busy} />
+              {!readOnly && namesOfMembersWhoLeft(group, [settlement.fromMemberId, settlement.toMemberId]).length === 0 && (
+                <ConfirmButton label="Void" confirmLabel="Yes, void it" onConfirm={() => voidSettlement(settlement)} disabled={voidAction.busy} />
+              )}
             </li>
           ))}
         </ul>

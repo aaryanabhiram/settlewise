@@ -11,6 +11,7 @@ import { getGroup } from "./groupRepository.js";
 import { checkId } from "./ids.js";
 import { AppError, ErrorCode } from "../errors.js";
 import { assertPaise } from "../money.js";
+import { assertNobodyHasLeft } from "../memberRules.js";
 
 export const MAX_SETTLEMENTS_PER_LIST = 200;
 const DEFAULT_SETTLEMENTS_PER_LIST = 50;
@@ -59,6 +60,8 @@ function preparePayment(group, input) {
     throw invalidInput("amount must be greater than zero");
   }
 
+  assertNobodyHasLeft(group, [input.fromMemberId, input.toMemberId]);
+
   return { fromMemberId: input.fromMemberId, toMemberId: input.toMemberId, amountPaise: input.amountPaise };
 }
 
@@ -95,8 +98,13 @@ export async function listSettlements(groupId, { limit = DEFAULT_SETTLEMENTS_PER
 
 // Voids a settlement. The filter "not voided yet" makes this safe when two
 // requests arrive together: exactly one of them voids it, the other gets a conflict.
+// A payment that involves someone who left the group cannot be voided (that would change the
+// balance they left with).
 export async function voidSettlement(settlementId) {
-  checkId(settlementId, "settlement id");
+  const settlement = await getSettlement(settlementId); // also checks the id
+  if (!settlement.voided) {
+    assertNobodyHasLeft(await getGroup(settlement.groupId), [settlement.fromMemberId, settlement.toMemberId]);
+  }
 
   const updated = await Settlement.findOneAndUpdate(
     { _id: settlementId, voidedAt: null },

@@ -41,9 +41,9 @@ Every error has the same shape:
 |---|---|---|
 | 400 | `invalid_input` | The request is unacceptable: bad id, bad value, a missing or invalid body, a bad query parameter. |
 | 401 | `unauthenticated` | Not logged in (or, for `/auth/login`, the email or password is wrong). |
-| 403 | `forbidden` | A request that changes something and names another website as its origin (see "Accounts and login"). |
+| 403 | `forbidden` | A request that changes something and names another website as its origin (see "Accounts and login"); a member who left the group trying to change it; something only the group's leader may do (removing a member, adding one back, deleting the group); the leader trying to leave or be removed. |
 | 404 | `not_found` | A well-formed id that matches nothing **or that belongs to a group the caller is not a member of** (the two cannot be told apart), or a path that is not a route. |
-| 409 | `conflict` | The request is fine but clashes with what is stored: a stale `expectedVersion`, a duplicate member name, a voided expense, a full group. |
+| 409 | `conflict` | The request is fine but clashes with what is stored: a stale `expectedVersion`, a duplicate member name, a voided expense, a full group, a member who is not settled up or who already left, an expense or payment that names someone who left. |
 | 413 | `payload_too_large` | Body over 100 kB. |
 | 429 | `rate_limited` | Too many failed logins for this email address from this caller; the `Retry-After` header says how many seconds to wait. |
 | 415 | `unsupported_media_type` | Body declared in a charset other than UTF-8. |
@@ -83,10 +83,17 @@ Every error has the same shape:
 | `GET /groups?limit=20` | | `200 { "groups": [...] }`, **only the groups the caller is a member of**, newest first, `limit` 1 to 100 |
 | `GET /groups/{groupId}` | | `200`, the group (`404` if the caller is not a member) |
 | `POST /groups/{groupId}/members` | `{ "name": "Chirag" }` or `{ "email": "bela@example.com" }` | `201`, the updated group |
+| `POST /groups/{groupId}/leave` | none | `200`, the updated group: the caller has left (needs a balance of zero; not for the leader) |
+| `POST /groups/{groupId}/members/{memberId}/remove` | none | `200`, the updated group: the leader removed that member (needs a balance of zero) |
+| `POST /groups/{groupId}/members/{memberId}/add-back` | none | `200`, the updated group: the leader brought back a member who had left |
+| `POST /groups/{groupId}/hide` | none | `200 { "hidden": true }`: the caller, who has left, took the group off their own list |
+| `DELETE /groups/{groupId}` | none | `200 { "deleted": true }`: the leader deleted the group with its expenses and payments, for everybody |
 
 The caller who creates a group becomes its first member and its creator; `memberNames` names the *other* people and may be left out. A person added by `name` is only a name in the group (a friend who does not use the application); a person added by `email` must have registered, and then the group appears in their own list. Send exactly one of `name` and `email`.
 
-A group is `{ id, name, members: [{ id, name, userId }], createdBy, createdAt, updatedAt }`. `userId` is the account a member is (`null` for someone who is only a name) and `createdBy` is the account that created the group.
+A group is `{ id, name, members: [{ id, name, userId, left, leftAt, hidden }], createdBy, createdAt, updatedAt }`. `userId` is the account a member is (`null` for someone who is only a name) and `createdBy` is the account that created the group (its leader). A member who left stays in the list with `left: true` and the time in `leftAt` (`null` otherwise); `hidden` is true once they took the group off their own list.
+
+**Reading and changing.** Everyone who is a member can read a group, even after leaving it. Changing anything (adding people, expenses and payments, editing or voiding them) needs a member who is still in the group; someone who left gets `403`. A group the caller took off their list answers `404` to them, like a group they never belonged to. The rules for leaving, removing, adding back and deleting are in [group-lifecycle.md](group-lifecycle.md). Adding by `name` or `email` someone who left is a `409` pointing to the leader, who brings them back with `add-back`.
 
 ### Expenses
 
@@ -98,7 +105,7 @@ A group is `{ id, name, members: [{ id, name, userId }], createdBy, createdAt, u
 | `PUT /expenses/{expenseId}` | expense content plus `expectedVersion` | `200`, the updated expense |
 | `POST /expenses/{expenseId}/void` | `{ "expectedVersion": 2 }` | `200`, the voided expense |
 
-Expense content: `{ "description": "Dinner", "payerId": "{memberId}", "totalPaise": 9000, "shares": [{ "memberId": "{memberId}", "amountPaise": 3000 }, ...] }`. The shares must add up to `totalPaise`, which must be above zero, and every member must belong to the group.
+Expense content: `{ "description": "Dinner", "payerId": "{memberId}", "totalPaise": 9000, "shares": [{ "memberId": "{memberId}", "amountPaise": 3000 }, ...] }`. The shares must add up to `totalPaise`, which must be above zero, and every member must belong to the group and must not have left it (a conflict: the person who created the group can add them back first). An expense that names someone who left can no longer be edited or voided.
 
 An expense in a response also has `groupId`, `version`, `voided`, `voidedAt`, `createdAt`, `updatedAt` and (where noted) `history`, the earlier versions oldest first.
 
@@ -112,7 +119,7 @@ An expense in a response also has `groupId`, `version`, `voided`, `voidedAt`, `c
 | `GET /groups/{groupId}/settlements?limit=50&includeVoided=false` | | `200 { "settlements": [...] }`, newest first |
 | `POST /settlements/{settlementId}/void` | none needed | `200`, the voided settlement |
 
-Settlements are never edited; a mistaken one is voided and, if needed, recorded again correctly.
+Settlements are never edited; a mistaken one is voided and, if needed, recorded again correctly. A payment cannot name someone who left the group, and one that already does cannot be voided.
 
 ### Balances
 
@@ -129,7 +136,7 @@ Nothing about balances is stored; each request works them out from the group's c
 
 ## Known limitations
 
-- **Accounts are basic.** There is no email verification, no password reset or change, no way to delete an account or a group, and no way to leave or remove a member from a group. Anyone who is a member can do everything in the group.
+- **Accounts are basic.** There is no email verification, no password reset or change, and no way to delete an account. The only roles are the group's leader (who removes members and deletes the group) and ordinary members; leadership cannot be handed over, and the leader cannot leave.
 - **The login limit lives in the server's memory:** it is forgotten when the server restarts and is not shared between several servers. Registration itself is not rate limited.
 - **Adding a person by email tells a logged-in group member whether that address has an account.**
 - **Groups created before accounts existed belong to nobody** and cannot be opened by anyone; there is no migration.

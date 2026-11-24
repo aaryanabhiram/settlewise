@@ -111,6 +111,26 @@ export function createApiClient({ baseUrl = "", fetchImpl } = {}) {
     addMemberByEmail(groupId, email) {
       return request("POST", `/groups/${idPart(groupId)}/members`, { email });
     },
+    // The logged-in user leaves the group (needs a balance of zero); they can still read it.
+    leaveGroup(groupId) {
+      return request("POST", `/groups/${idPart(groupId)}/leave`);
+    },
+    // The group's leader removes another member (needs that member's balance to be zero).
+    removeMember(groupId, memberId) {
+      return request("POST", `/groups/${idPart(groupId)}/members/${idPart(memberId)}/remove`);
+    },
+    // The group's leader brings back a member who left or was removed.
+    addBackMember(groupId, memberId) {
+      return request("POST", `/groups/${idPart(groupId)}/members/${idPart(memberId)}/add-back`);
+    },
+    // Someone who left takes the group off their own list; the others keep it.
+    hideGroup(groupId) {
+      return request("POST", `/groups/${idPart(groupId)}/hide`);
+    },
+    // The group's leader deletes the group, with its expenses and payments, for everybody.
+    deleteGroup(groupId) {
+      return request("DELETE", `/groups/${idPart(groupId)}`);
+    },
 
     // ----- balances -----
     async getBalances(groupId) {

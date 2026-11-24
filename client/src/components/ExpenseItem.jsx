@@ -11,6 +11,7 @@ import { useLoad } from "../hooks/useLoad.js";
 import { formatDateTime } from "../lib/dates.js";
 import { describeEdits } from "../lib/edits.js";
 import { formFromExpense } from "../lib/forms.js";
+import { membersStillIn, namesOfMembersWhoLeft } from "../lib/members.js";
 import { formatPaise } from "../lib/money.js";
 import Avatar from "./Avatar.jsx";
 import ConfirmButton from "./ConfirmButton.jsx";
@@ -41,7 +42,7 @@ function History({ expenseId, nameOf }) {
   );
 }
 
-export default function ExpenseItem({ expense, group, refresh }) {
+export default function ExpenseItem({ expense, group, readOnly = false, refresh }) {
   const api = useApi();
   const voidAction = useAction();
   const [mode, setMode] = useState("view"); // "view" | "editing"
@@ -50,6 +51,9 @@ export default function ExpenseItem({ expense, group, refresh }) {
   const nameOf = (id) => group.members.find((member) => member.id === id)?.name ?? "someone";
   // a voided expense has its own tag; voiding also raises the version, so it is not counted as an edit
   const editedHint = expense.voided ? "" : describeEdits(expense.version);
+  // an expense that names someone who left the group is frozen: the server refuses to change it
+  const whoLeft = namesOfMembersWhoLeft(group, [expense.payerId, ...expense.shares.map((share) => share.memberId)]);
+  const canChange = !readOnly && !expense.voided && whoLeft.length === 0;
 
   async function saveEdit(payload) {
     await api.updateExpense(expense.id, expense.version, payload);
@@ -66,8 +70,8 @@ export default function ExpenseItem({ expense, group, refresh }) {
     return (
       <li>
         <ExpenseForm
-          members={group.members}
-          initialForm={formFromExpense(expense, group.members)}
+          members={membersStillIn(group)}
+          initialForm={formFromExpense(expense, membersStillIn(group))}
           submitLabel="Save changes"
           onSubmit={saveEdit}
           onCancel={() => setMode("view")}
@@ -96,8 +100,11 @@ export default function ExpenseItem({ expense, group, refresh }) {
           {expense.shares.map((share) => `${nameOf(share.memberId)} ${formatPaise(share.amountPaise)}`).join(", ")}
           {editedHint && ` · ${editedHint}`}
         </div>
+        {!expense.voided && whoLeft.length > 0 && (
+          <div className="hint">Cannot be changed: {whoLeft.join(", ")} left the group.</div>
+        )}
         <div className="actions">
-          {!expense.voided && (
+          {canChange && (
             <button type="button" className="small" onClick={() => setMode("editing")}>
               Edit
             </button>
@@ -105,7 +112,7 @@ export default function ExpenseItem({ expense, group, refresh }) {
           <button type="button" className="small" onClick={() => setShowHistory(!showHistory)}>
             {showHistory ? "Hide history" : "History"}
           </button>
-          {!expense.voided && <ConfirmButton label="Void" confirmLabel="Yes, void it" onConfirm={voidIt} disabled={voidAction.busy} />}
+          {canChange && <ConfirmButton label="Void" confirmLabel="Yes, void it" onConfirm={voidIt} disabled={voidAction.busy} />}
         </div>
         <ErrorBanner error={voidAction.error} />
         {showHistory && <History expenseId={expense.id} nameOf={nameOf} />}

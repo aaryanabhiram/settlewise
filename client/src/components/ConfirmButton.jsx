@@ -3,12 +3,13 @@
 
 import { useState } from "react";
 
-export default function ConfirmButton({ label, confirmLabel = "Yes", onConfirm, disabled = false }) {
+// `accessibleName` is for screen readers when several buttons share one label ("Remove" next to each name).
+export default function ConfirmButton({ label, confirmLabel = "Yes", onConfirm, disabled = false, accessibleName }) {
   const [asking, setAsking] = useState(false);
 
   if (!asking) {
     return (
-      <button type="button" className="danger" disabled={disabled} onClick={() => setAsking(true)}>
+      <button type="button" className="danger" disabled={disabled} aria-label={accessibleName} onClick={() => setAsking(true)}>
         {label}
       </button>
     );

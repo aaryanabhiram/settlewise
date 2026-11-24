@@ -78,7 +78,8 @@ test("createGroup stores the group and returns a plain object with string ids", 
   assert.deepEqual(memberNames(group), ["Asha", "Bela", "Chirag"]);
   for (const member of group.members) {
     assert.match(member.id, HEX_ID);
-    assert.deepEqual(Object.keys(member).sort(), ["id", "name", "userId"]);
+    assert.deepEqual(Object.keys(member).sort(), ["hidden", "id", "left", "leftAt", "name", "userId"]);
+    assert.deepEqual([member.left, member.leftAt, member.hidden], [false, null, false], "nobody has left a new group");
     assert.equal(member.userId, null, "members created from names alone are not linked to an account");
   }
   assert.equal(group.createdBy, null, "a group created without an account has no creator");

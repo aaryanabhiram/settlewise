@@ -2,9 +2,11 @@
 
 import { useId, useState } from "react";
 import { useApi } from "../ApiContext.js";
+import { useSession } from "../SessionContext.js";
 import { useAction } from "../hooks/useAction.js";
 import { useLoad } from "../hooks/useLoad.js";
 import { parseMemberNames } from "../lib/forms.js";
+import { memberForUser, membersStillIn } from "../lib/members.js";
 import { goTo, groupLink } from "../router.js";
 import Avatar from "../components/Avatar.jsx";
 import ErrorBanner from "../components/ErrorBanner.jsx";
@@ -47,6 +49,7 @@ function CreateGroupForm() {
 
 export default function GroupsPage() {
   const api = useApi();
+  const { user } = useSession();
   const groups = useLoad(() => api.listGroups(), [api]);
 
   return (
@@ -62,14 +65,15 @@ export default function GroupsPage() {
               {list.map((group) => (
                 <li key={group.id} className="group-card">
                   <span className="avatar-row">
-                    {group.members.slice(0, 5).map((member) => (
+                    {membersStillIn(group).slice(0, 5).map((member) => (
                       <Avatar key={member.id} id={member.id} name={member.name} size="small" />
                     ))}
                   </span>
                   <a href={groupLink(group.id)} className="group-card-link">
                     {group.name}
                   </a>
-                  <span className="hint">{group.members.map((member) => member.name).join(", ")}</span>
+                  {memberForUser(group, user)?.left && <span className="tag">you left</span>}
+                  <span className="hint">{membersStillIn(group).map((member) => member.name).join(", ")}</span>
                 </li>
               ))}
             </ul>

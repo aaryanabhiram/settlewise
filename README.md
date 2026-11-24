@@ -18,6 +18,7 @@ The project is being built from the inside out. The first pieces are the parts t
 | HTTP API (Express 5) with error mapping and runnable server | Done |
 | React web client (groups, expenses with edit history and conflict handling, settlements, balances) | Done |
 | Accounts: registration, login and logout, groups that belong to their members, access checks on every route | Done |
+| Group lifecycle: leaving a group, the leader removing a member or adding one back, taking a group off one's list, deleting a group | Done |
 | AI-assisted expense categorization | Not started |
 | Deployment | Not started |
 
@@ -36,10 +37,16 @@ npm install
 MONGODB_URI="mongodb://127.0.0.1:27017/expenses" npm start
 ```
 
-This needs a MongoDB server to connect to. By default it listens on `http://127.0.0.1:3000` (this computer only); see [the API notes](docs/http-api.md) for `PORT`, `HOST`, the endpoints and the error format. There is no authentication yet.
+This needs a MongoDB server to connect to. By default it listens on `http://127.0.0.1:3000` (this computer only); see [the API notes](docs/http-api.md) for `PORT`, `HOST`, the endpoints and the error format. Everything except `/health` and `/auth/...` needs a login: register (which also logs in), keep the session cookie, and send it with every request ([accounts and access](docs/accounts.md)).
 
 ```bash
-curl -X POST http://127.0.0.1:3000/groups \n  -H "Content-Type: application/json" \n  -d '{"name":"Goa trip","memberNames":["Asha","Bela"]}'
+curl -c cookies.txt -X POST http://127.0.0.1:3000/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"email":"asha@example.com","displayName":"Asha","password":"a long enough password"}'
+
+curl -b cookies.txt -X POST http://127.0.0.1:3000/groups \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Goa trip","memberNames":["Bela"]}'
 ```
 
 ## Running the web client
@@ -116,7 +123,7 @@ formatPaise(1250);                                       // "₹12.50"
 // Storage (needs a running MongoDB; the tests start one automatically)
 await connectToDatabase("mongodb://127.0.0.1:27017/expenses");
 const group = await createGroup("Goa trip", ["Asha", "Bela"]);
-// { id: "…", name: "Goa trip", members: [ { id: "…", name: "Asha" }, ... ], createdAt, updatedAt }
+// { id: "…", name: "Goa trip", members: [ { id: "…", name: "Asha", userId: null, left: false, ... }, ... ], createdBy: null, createdAt, updatedAt }
 const withChirag = await addMember(group.id, "Chirag");
 const [asha, bela, chirag] = withChirag.members.map((member) => member.id);
 
@@ -157,7 +164,8 @@ src/errors.js           the error type used by the storage layer
 src/db/connection.js    open and close the MongoDB connection
 src/db/ids.js           check that an id is 24 hexadecimal characters
 src/db/groupModel.js    how a group and its members are stored
-src/db/groupRepository.js  create, read, list groups; add members
+src/db/groupRepository.js  create, read, list groups; add members; mark a member as left, bring one back, take a group off a list
+src/db/groupDeletion.js delete a group with its expenses and payments
 src/db/expenseModel.js  how an expense and its history are stored
 src/db/expenseRepository.js  create, read, list, edit and void expenses
 src/db/settlementModel.js  how a settlement is stored
@@ -174,7 +182,9 @@ src/auth/passwords.js   the rules for passwords, hashing (scrypt) and checking t
 src/auth/cookies.js     the session cookie
 src/auth/loginLimiter.js  slowing down password guessing
 src/accounts.js        registering and checking logins
-src/membership.js      who is in a group; adding people by name or email
+src/membership.js      adding people to a group by name or email
+src/memberRules.js     rules about who is in a group, who left it and who leads it
+src/lifecycle.js       leaving a group, removing a member, bringing one back
 src/emails.js          the rule for email addresses
 src/db/userModel.js, src/db/userRepository.js  how accounts are stored
 src/db/sessionModel.js, src/db/sessionRepository.js  how login sessions are stored
@@ -186,4 +196,4 @@ test/                   tests (node:test), a seeded random generator, a brute-fo
 docs/                   design notes
 ```
 
-Design notes: [money and splits](docs/money-and-splits.md) (accepted formats, remainder rule, limitations), [net balances](docs/net-balances.md) (sign convention, rules, why balances sum to zero, limitations), [debt simplification](docs/debt-simplification.md) (the greedy method, its guarantees and its limits), [groups and members](docs/persistence.md) (data model, rules, errors, the atomic add, limitations), [expenses, settlements and stored balances](docs/expenses-and-settlements.md) (versioned edits and history, voiding, settlements, how balances are derived, limitations), the [HTTP API](docs/http-api.md) (running it, endpoints, error format, limitations) the [web client](docs/client.md) (running it, what it does, how it is built, tests, limitations) and [accounts and access](docs/accounts.md) (how registration, login, sessions and group access work, what is protected, limitations).
+Design notes: [money and splits](docs/money-and-splits.md) (accepted formats, remainder rule, limitations), [net balances](docs/net-balances.md) (sign convention, rules, why balances sum to zero, limitations), [debt simplification](docs/debt-simplification.md) (the greedy method, its guarantees and its limits), [groups and members](docs/persistence.md) (data model, rules, errors, the atomic add, limitations), [expenses, settlements and stored balances](docs/expenses-and-settlements.md) (versioned edits and history, voiding, settlements, how balances are derived, limitations), the [HTTP API](docs/http-api.md) (running it, endpoints, error format, limitations) the [web client](docs/client.md) (running it, what it does, how it is built, tests, limitations) [accounts and access](docs/accounts.md) (how registration, login, sessions and group access work, what is protected, limitations) and [leaving and deleting](docs/group-lifecycle.md) (the rules for leaving, removing and deleting, what is atomic, limitations).

@@ -3,17 +3,13 @@
 // A member is either a registered user (linked to an account, so the group shows up in their
 // list) or only a name (a friend who does not use the application). Both can be in expenses
 // and payments; only the first kind can open the group.
+//
+// Someone who left the group (or was removed) is still in its member list, marked as left. They
+// are brought back by the group's leader (lifecycle.js), not added again as a new person.
 
 import { findUserByEmail } from "./db/userRepository.js";
 import { addMember, addUserMember } from "./db/groupRepository.js";
 import { AppError, ErrorCode } from "./errors.js";
-
-// True if the account with this id is one of the group's members. A member who is only a name
-// has no account (userId null), so "no user" must never match one: anything that is not an id
-// is simply not a member.
-export function isMember(group, userId) {
-  return typeof userId === "string" && group.members.some((member) => member.userId === userId);
-}
 
 // Adds a person to the group and returns the updated group. `person` is either { name } (someone
 // without an account) or { email } (someone who has registered; their display name is used).

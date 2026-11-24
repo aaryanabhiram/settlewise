@@ -3,12 +3,14 @@
 import { useState } from "react";
 import { useApi } from "../ApiContext.js";
 import { emptyExpenseForm } from "../lib/forms.js";
+import { membersStillIn } from "../lib/members.js";
 import ExpenseForm from "./ExpenseForm.jsx";
 import ExpenseItem from "./ExpenseItem.jsx";
 
-export default function ExpensesPanel({ group, expenses, showVoided, onShowVoidedChange, refresh }) {
+export default function ExpensesPanel({ group, expenses, showVoided, onShowVoidedChange, readOnly = false, refresh }) {
   const api = useApi();
   const [adding, setAdding] = useState(false);
+  const stillIn = membersStillIn(group);
 
   async function addExpense(payload) {
     await api.createExpense(group.id, payload);
@@ -22,16 +24,18 @@ export default function ExpensesPanel({ group, expenses, showVoided, onShowVoide
 
       {adding ? (
         <ExpenseForm
-          members={group.members}
-          initialForm={emptyExpenseForm(group.members)}
+          members={stillIn}
+          initialForm={emptyExpenseForm(stillIn)}
           submitLabel="Add expense"
           onSubmit={addExpense}
           onCancel={() => setAdding(false)}
         />
       ) : (
-        <button type="button" className="primary" onClick={() => setAdding(true)}>
-          Add an expense
-        </button>
+        !readOnly && (
+          <button type="button" className="primary" onClick={() => setAdding(true)}>
+            Add an expense
+          </button>
+        )
       )}
 
       <label className="show-voided">
@@ -44,7 +48,7 @@ export default function ExpensesPanel({ group, expenses, showVoided, onShowVoide
       ) : (
         <ul className="list">
           {expenses.map((expense) => (
-            <ExpenseItem key={expense.id} expense={expense} group={group} refresh={refresh} />
+            <ExpenseItem key={expense.id} expense={expense} group={group} readOnly={readOnly} refresh={refresh} />
           ))}
         </ul>
       )}

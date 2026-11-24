@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { startTestDatabase, stopTestDatabase, emptyAllCollections } from "./dbHarness.js";
 import { createGroup, getGroup, listGroups, addMember, addUserMember, MAX_MEMBERS_PER_GROUP } from "../src/db/groupRepository.js";
 import { createUser } from "../src/db/userRepository.js";
-import { addPersonToGroup, isMember } from "../src/membership.js";
+import { addPersonToGroup } from "../src/membership.js";
 import { AppError, ErrorCode } from "../src/errors.js";
 
 const MISSING_ID = "0123456789abcdef01234567";
@@ -162,17 +162,7 @@ test("ten simultaneous attempts to add the same user: exactly one succeeds", asy
   assert.equal((await getGroup(group.id)).members.length, 2);
 });
 
-// ---------- the membership rule and adding a person by name or email ----------
-
-test("isMember is true only for an account that is linked to the group", async () => {
-  const asha = await user("Asha");
-  const bela = await user("Bela");
-  const group = await createGroup("G", ["Bela"], asha);
-  assert.equal(isMember(group, asha.id), true);
-  assert.equal(isMember(group, bela.id), false, "a member called Bela is not the account Bela");
-  assert.equal(isMember(group, MISSING_ID), false);
-  assert.equal(isMember(group, null), false, "a member without an account does not match a null user");
-});
+// ---------- adding a person by name or email ----------
 
 test("addPersonToGroup by name adds someone without an account", async () => {
   const asha = await user("Asha");
