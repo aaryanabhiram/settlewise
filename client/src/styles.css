@@ -712,3 +712,13 @@ button:disabled {
 .notice p {
   margin: 0 0 0.35rem;
 }
+
+/* ---------- Quick add ---------- */
+
+.quick-add {
+  margin-bottom: 1rem;
+}
+
+.quick-add input {
+  flex: 1 1 14rem;
+}

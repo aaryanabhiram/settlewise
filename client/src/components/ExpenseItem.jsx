@@ -31,7 +31,8 @@ function History({ expenseId, nameOf }) {
           <ol className="history" aria-label="Earlier versions">
             {expense.history.map((old) => (
               <li key={old.version}>
-                Version {old.version}: {old.description}, {formatPaise(old.totalPaise)}, paid by {nameOf(old.payerId)} (replaced{" "}
+                Version {old.version}: {old.description}, {formatPaise(old.totalPaise)}, paid by {nameOf(old.payerId)}
+                {old.category && `, ${old.category}`} (replaced{" "}
                 {formatDateTime(old.replacedAt)})
               </li>
             ))}
@@ -94,6 +95,7 @@ export default function ExpenseItem({ expense, group, readOnly = false, refresh 
         </div>
         <div className="hint">
           Paid by {nameOf(expense.payerId)}
+          {expense.category && <span className="tag">{expense.category}</span>}
           {expense.voided && <span className="tag">voided</span>}
         </div>
         <div className="hint">

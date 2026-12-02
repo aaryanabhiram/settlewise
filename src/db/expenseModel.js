@@ -11,6 +11,7 @@
 
 import mongoose from "mongoose";
 import { MAX_DESCRIPTION_LENGTH } from "../names.js";
+import { CATEGORIES, DEFAULT_CATEGORY } from "../categories.js";
 
 const shareSchema = new mongoose.Schema(
   {
@@ -28,6 +29,8 @@ const previousVersionSchema = new mongoose.Schema(
     payerId: { type: String, required: true },
     totalPaise: { type: Number, required: true },
     shares: { type: [shareSchema], default: [] },
+    // expenses stored before categories existed have none; they read as the default
+    category: { type: String, enum: CATEGORIES, default: DEFAULT_CATEGORY },
     replacedAt: { type: Date, required: true },
   },
   { _id: false }
@@ -40,6 +43,7 @@ const expenseSchema = new mongoose.Schema(
     payerId: { type: String, required: true },
     totalPaise: { type: Number, required: true },
     shares: { type: [shareSchema], default: [] },
+    category: { type: String, enum: CATEGORIES, default: DEFAULT_CATEGORY },
     version: { type: Number, required: true, default: 1 },
     voidedAt: { type: Date, default: null },
     history: { type: [previousVersionSchema], default: [] },

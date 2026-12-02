@@ -5,6 +5,8 @@ import express from "express";
 
 import { createAccountService } from "../accounts.js";
 import { createLoginLimiter } from "../auth/loginLimiter.js";
+import { createRequestLimiter } from "../ai/requestLimiter.js";
+import { createSuggestionService } from "../ai/suggestions.js";
 import { createRouter } from "./routes.js";
 import { attachUser, createAuthRouter, requireLogin } from "./authRoutes.js";
 import { requireSameOrigin } from "./sameOrigin.js";
@@ -23,8 +25,17 @@ function forbidCaching(req, res, next) {
 // `secureCookies`: mark the login cookie Secure, which makes browsers send it over HTTPS only
 // (switch it on whenever the application is served over HTTPS).
 // `limiter`: counts failed logins (tests pass one with their own clock).
-export function createApp({ passwordCost, secureCookies = false, limiter = createLoginLimiter() } = {}) {
+// `aiClient`: the language model behind the suggestions (an Ollama client), or null for none.
+// `suggestionLimiter`: limits how often one user may ask for suggestions.
+export function createApp({
+  passwordCost,
+  secureCookies = false,
+  limiter = createLoginLimiter(),
+  aiClient = null,
+  suggestionLimiter = createRequestLimiter(),
+} = {}) {
   const accounts = createAccountService({ cost: passwordCost });
+  const suggestions = createSuggestionService({ client: aiClient });
 
   const app = express();
   app.disable("x-powered-by"); // do not announce the framework in every response
@@ -45,7 +56,7 @@ export function createApp({ passwordCost, secureCookies = false, limiter = creat
   app.use(createAuthRouter({ accounts, limiter, secureCookies })); // open to everybody
 
   app.use(requireLogin); // everything below needs a login
-  app.use(createRouter());
+  app.use(createRouter({ suggestions, suggestionLimiter }));
 
   app.use(handleUnknownRoute);
   app.use(handleError);

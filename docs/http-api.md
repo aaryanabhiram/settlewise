@@ -15,6 +15,7 @@ MONGODB_URI="mongodb://127.0.0.1:27017/expenses" npm start
 | `PORT` | Optional, 1 to 65535. Default 3000. |
 | `HOST` | Optional. Address to listen on. Default `127.0.0.1`, which accepts connections from this computer only. Listening on every interface (`HOST=0.0.0.0`) should be a deliberate choice: logins work, but they are only protected if the traffic travels over HTTPS (see `COOKIE_SECURE`). |
 | `COOKIE_SECURE` | Optional, `true` or `false`. Default `false`. Set it to `true` when the application is served over HTTPS: the login cookie is then marked `Secure`, so browsers never send it over plain HTTP. |
+| `OLLAMA_URL`, `OLLAMA_MODEL`, `OLLAMA_TIMEOUT_MS` | Optional. The language model behind the suggestions; see [suggestions.md](suggestions.md). Without `OLLAMA_URL` plain rules answer. |
 
 The process exits with code 1 and a message if the settings are missing or invalid. On SIGINT (Ctrl+C) or SIGTERM it stops accepting connections, closes the database connection and exits; the shutdown function itself is tested, the signal handlers that call it are not.
 
@@ -45,7 +46,7 @@ Every error has the same shape:
 | 404 | `not_found` | A well-formed id that matches nothing **or that belongs to a group the caller is not a member of** (the two cannot be told apart), or a path that is not a route. |
 | 409 | `conflict` | The request is fine but clashes with what is stored: a stale `expectedVersion`, a duplicate member name, a voided expense, a full group, a member who is not settled up or who already left, an expense or payment that names someone who left. |
 | 413 | `payload_too_large` | Body over 100 kB. |
-| 429 | `rate_limited` | Too many failed logins for this email address from this caller; the `Retry-After` header says how many seconds to wait. |
+| 429 | `rate_limited` | Too many failed logins for this email address from this caller, or too many suggestion requests from this user; the `Retry-After` header says how many seconds to wait. |
 | 415 | `unsupported_media_type` | Body declared in a charset other than UTF-8. |
 | 500 | `internal_error` | Something failed on the server. The message is always `internal server error`; the details are written to the server log only. |
 
@@ -105,7 +106,7 @@ A group is `{ id, name, members: [{ id, name, userId, left, leftAt, hidden }], c
 | `PUT /expenses/{expenseId}` | expense content plus `expectedVersion` | `200`, the updated expense |
 | `POST /expenses/{expenseId}/void` | `{ "expectedVersion": 2 }` | `200`, the voided expense |
 
-Expense content: `{ "description": "Dinner", "payerId": "{memberId}", "totalPaise": 9000, "shares": [{ "memberId": "{memberId}", "amountPaise": 3000 }, ...] }`. The shares must add up to `totalPaise`, which must be above zero, and every member must belong to the group and must not have left it (a conflict: the person who created the group can add them back first). An expense that names someone who left can no longer be edited or voided.
+Expense content: `{ "description": "Dinner", "payerId": "{memberId}", "totalPaise": 9000, "shares": [{ "memberId": "{memberId}", "amountPaise": 3000 }, ...], "category": "Food" }`. `category` is optional and one of `Food`, `Travel`, `Stay`, `Shopping`, `Entertainment`, `Bills`, `Other`; leaving it out means `Other` (also when editing, since an edit replaces the whole content). Earlier versions in `history` carry the category they had. The shares must add up to `totalPaise`, which must be above zero, and every member must belong to the group and must not have left it (a conflict: the person who created the group can add them back first). An expense that names someone who left can no longer be edited or voided.
 
 An expense in a response also has `groupId`, `version`, `voided`, `voidedAt`, `createdAt`, `updatedAt` and (where noted) `history`, the earlier versions oldest first.
 
@@ -120,6 +121,15 @@ An expense in a response also has `groupId`, `version`, `voided`, `voidedAt`, `c
 | `POST /settlements/{settlementId}/void` | none needed | `200`, the voided settlement |
 
 Settlements are never edited; a mistaken one is voided and, if needed, recorded again correctly. A payment cannot name someone who left the group, and one that already does cannot be voided.
+
+### Suggestions
+
+| Method and path | Body | Success |
+|---|---|---|
+| `POST /groups/{groupId}/suggestions/category` | `{ "description": "Dinner at Zomato" }` | `200 { "category": "Food", "source": "model" }` |
+| `POST /groups/{groupId}/suggestions/draft` | `{ "text": "dinner 900 with Bela" }` | `200`, a draft expense for the form: `{ description, amountText, payerId, participantIds, category, notes, source }`; nothing is saved |
+
+Both need a member who is still in the group, and share a limit of 20 requests a minute per user (`429`). `source` is `"model"` or `"fallback"`. What is sent to the model, what is checked and what happens when it fails are in [suggestions.md](suggestions.md).
 
 ### Balances
 

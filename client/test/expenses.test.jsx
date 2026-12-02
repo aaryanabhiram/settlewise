@@ -120,6 +120,7 @@ describe("adding an expense: equal split", () => {
           { memberId: BELA, amountPaise: 3333 },
           { memberId: CHIRAG, amountPaise: 3333 },
         ],
+        category: "Other",
       })
     );
     await waitFor(() => expect(api.listExpenses).toHaveBeenCalledTimes(2));
@@ -212,6 +213,7 @@ describe("adding an expense: exact amounts", () => {
         { memberId: BELA, amountPaise: 3000 },
         { memberId: CHIRAG, amountPaise: 0 },
       ],
+      category: "Other",
     });
   });
 
@@ -272,6 +274,7 @@ describe("editing", () => {
           { memberId: BELA, amountPaise: 3200 },
           { memberId: CHIRAG, amountPaise: 3200 },
         ],
+        category: "Other",
       })
     );
     await waitFor(() => expect(api.listExpenses).toHaveBeenCalledTimes(2));

@@ -94,7 +94,7 @@ test("createExpense returns plain objects, not Mongoose documents", async () => 
   assert.deepEqual(Object.keys(expense.shares[0]).sort(), ["amountPaise", "memberId"]);
   assert.deepEqual(
     Object.keys(expense).sort(),
-    ["createdAt", "description", "groupId", "history", "id", "payerId", "shares", "totalPaise", "updatedAt", "version", "voided", "voidedAt"]
+    ["category", "createdAt", "description", "groupId", "history", "id", "payerId", "shares", "totalPaise", "updatedAt", "version", "voided", "voidedAt"]
   );
 });
 
@@ -337,7 +337,7 @@ test("updateExpense replaces the content, raises the version and keeps the old c
   assert.equal(previous.totalPaise, 1000);
   assert.deepEqual(previous.shares, created.shares);
   assert.ok(previous.replacedAt instanceof Date);
-  assert.deepEqual(Object.keys(previous).sort(), ["description", "payerId", "replacedAt", "shares", "totalPaise", "version"]);
+  assert.deepEqual(Object.keys(previous).sort(), ["category", "description", "payerId", "replacedAt", "shares", "totalPaise", "version"]);
 });
 
 test("updateExpense persists, and getExpense shows the same thing", async () => {

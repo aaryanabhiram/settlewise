@@ -20,7 +20,8 @@ import { createCookieJar } from "./cookieJar.js";
 export const TEST_PASSWORD = "correct horse battery";
 const TEST_PASSWORD_COST = 10; // password hashing at the cost of a quick test, not of real use
 
-// `options.secureCookies` starts the server with the Secure login cookie switched on.
+// `options.secureCookies` starts the server with the Secure login cookie switched on;
+// `options.aiClient` gives it a (fake) language model for the suggestions.
 export async function startApiTest(options = {}) {
   const database = await MongoMemoryServer.create();
   const server = await startServer({
@@ -28,6 +29,7 @@ export async function startApiTest(options = {}) {
     port: 0,
     passwordCost: TEST_PASSWORD_COST,
     secureCookies: options.secureCookies ?? false,
+    aiClient: options.aiClient ?? null,
   });
   const baseUrl = `http://127.0.0.1:${server.port}`;
   await Promise.all([Group.init(), Expense.init(), Settlement.init(), User.init(), Session.init()]);

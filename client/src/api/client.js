@@ -132,6 +132,17 @@ export function createApiClient({ baseUrl = "", fetchImpl } = {}) {
       return request("DELETE", `/groups/${idPart(groupId)}`);
     },
 
+    // ----- suggestions for the expense form (see docs/suggestions.md) -----
+    // A category for an expense description: { category, source } with source "model" or "fallback".
+    suggestCategory(groupId, description) {
+      return request("POST", `/groups/${idPart(groupId)}/suggestions/category`, { description });
+    },
+    // A draft expense for a sentence like "dinner 900 with Bela": nothing is saved; the answer
+    // fills the expense form, which the person then checks.
+    draftExpense(groupId, text) {
+      return request("POST", `/groups/${idPart(groupId)}/suggestions/draft`, { text });
+    },
+
     // ----- balances -----
     async getBalances(groupId) {
       return (await request("GET", `/groups/${idPart(groupId)}/balances`)).balances;

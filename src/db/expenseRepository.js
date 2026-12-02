@@ -2,9 +2,9 @@
 //
 // Every function takes plain values and returns plain objects:
 //   { id, groupId, description, payerId, totalPaise, shares: [{ memberId, amountPaise }],
-//     version, voided, voidedAt, createdAt, updatedAt }
+//     category, version, voided, voidedAt, createdAt, updatedAt }
 // getExpense and the functions that change an expense also include
-//   history: [{ version, description, payerId, totalPaise, shares, replacedAt }]
+//   history: [{ version, description, payerId, totalPaise, shares, category, replacedAt }]
 // which lists every earlier version, oldest first.
 //
 // Changing an expense uses "optimistic concurrency": the caller says which
@@ -20,6 +20,7 @@ import { checkId } from "./ids.js";
 import { AppError, ErrorCode } from "../errors.js";
 import { normalizeDescription } from "../names.js";
 import { splitByExact } from "../splits.js";
+import { DEFAULT_CATEGORY, normalizeCategory } from "../categories.js";
 import { assertNobodyHasLeft } from "../memberRules.js";
 
 export const MAX_EDITS_PER_EXPENSE = 100;
@@ -49,6 +50,7 @@ function toPlainExpense(stored, includeHistory) {
     payerId: stored.payerId,
     totalPaise: stored.totalPaise,
     shares: toPlainShares(stored.shares),
+    category: stored.category ?? DEFAULT_CATEGORY,
     version: stored.version,
     voided: stored.voidedAt !== null,
     voidedAt: stored.voidedAt,
@@ -62,6 +64,7 @@ function toPlainExpense(stored, includeHistory) {
       payerId: previous.payerId,
       totalPaise: previous.totalPaise,
       shares: toPlainShares(previous.shares),
+      category: previous.category ?? DEFAULT_CATEGORY,
       replacedAt: previous.replacedAt,
     }));
   }
@@ -72,7 +75,8 @@ function toPlainExpense(stored, includeHistory) {
 // returns the cleaned content to store. The money rules (non-negative whole
 // paise, shares that add up exactly, no duplicate participants) come from
 // splitByExact; this function adds the rules that need the group: everybody named is a
-// member, and nobody named has left the group.
+// member, and nobody named has left the group. A category is optional (no category means
+// "Other") and must be one of the fixed list.
 function prepareExpense(group, input) {
   if (input === null || typeof input !== "object") {
     throw invalidInput("expense must be an object with description, payerId, totalPaise and shares");
@@ -103,7 +107,15 @@ function prepareExpense(group, input) {
 
   assertNobodyHasLeft(group, [input.payerId, ...shares.map((share) => share.memberId)]);
 
-  return { description, payerId: input.payerId, totalPaise: input.totalPaise, shares };
+  let category = DEFAULT_CATEGORY;
+  if (input.category !== undefined) {
+    category = normalizeCategory(input.category);
+    if (category === null) {
+      throw invalidInput("category must be one of the listed categories");
+    }
+  }
+
+  return { description, payerId: input.payerId, totalPaise: input.totalPaise, shares, category };
 }
 
 // What, if anything, stops this change from being made to the stored expense?
@@ -141,6 +153,7 @@ function snapshotOf(stored) {
     payerId: stored.payerId,
     totalPaise: stored.totalPaise,
     shares: toPlainShares(stored.shares),
+    category: stored.category ?? DEFAULT_CATEGORY,
     replacedAt: new Date(),
   };
 }

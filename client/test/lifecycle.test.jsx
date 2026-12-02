@@ -319,6 +319,7 @@ describe("a member who left disappears from the choices for new records", () => 
       payerId: ASHA,
       totalPaise: 10000,
       shares: [{ memberId: ASHA, amountPaise: 5000 }, { memberId: CHIRAG, amountPaise: 5000 }],
+      category: "Other",
     });
   });
 

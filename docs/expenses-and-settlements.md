@@ -14,9 +14,10 @@ One document per expense, in the `expenses` collection:
 {
   groupId, description, payerId, totalPaise,
   shares: [ { memberId, amountPaise }, ... ],
+  category,       // one of Food, Travel, Stay, Shopping, Entertainment, Bills, Other
   version,        // 1 when created, +1 for every edit or void
   voidedAt,       // null, or the time the expense was voided
-  history: [ { version, description, payerId, totalPaise, shares, replacedAt }, ... ],
+  history: [ { version, description, payerId, totalPaise, shares, category, replacedAt }, ... ],
   createdAt, updatedAt
 }
 ```
@@ -42,6 +43,7 @@ The document holds the **current** content. Each time the expense is edited or v
 - `totalPaise` is a whole number of paise, **greater than zero**. (The lower-level money code allows zero; a stored expense of nothing has no meaning, so it is refused here.)
 - `shares` follow the exact-split rules: amounts are whole non-negative paise (a share of 0 is allowed), member ids are not repeated, and the amounts add up exactly to `totalPaise`.
 - The payer does not have to take part in the expense.
+- `category` is optional and must be one of the seven listed above (capitals and surrounding spaces are ignored); leaving it out means `Other`. Because an edit replaces the whole content, an edit that leaves it out resets it to `Other`. Expenses stored before categories existed read as `Other`, in their history too. How a category is suggested is in [suggestions.md](suggestions.md).
 
 ### Changing an expense safely (optimistic concurrency)
 

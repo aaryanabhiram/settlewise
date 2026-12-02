@@ -37,6 +37,7 @@ describe("emptyExpenseForm", () => {
       amountText: "",
       payerId: asha,
       participantIds: [asha, bela, chirag],
+      category: "Other",
       splitMode: "equal",
       exactAmountTexts: {},
     });
@@ -57,6 +58,7 @@ describe("buildExpensePayload: equal split", () => {
           { memberId: bela, amountPaise: 3333 },
           { memberId: chirag, amountPaise: 3333 },
         ],
+        category: "Other",
       },
     });
   });
@@ -111,6 +113,7 @@ describe("buildExpensePayload: exact split", () => {
           { memberId: bela, amountPaise: 3050 },
           { memberId: chirag, amountPaise: 1950 },
         ],
+        category: "Other",
       },
     });
   });

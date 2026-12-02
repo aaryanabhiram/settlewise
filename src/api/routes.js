@@ -21,6 +21,8 @@ import { recordSettlement, listSettlements, voidSettlement } from "../db/settlem
 import { getGroupBalances, getSuggestedPayments } from "../db/groupBalances.js";
 import { addPersonToGroup } from "../membership.js";
 import { addBackMember, leaveGroup, removeMember } from "../lifecycle.js";
+import { AppError, ErrorCode } from "../errors.js";
+import { memberOfUser } from "../memberRules.js";
 import {
   expenseForActiveMember,
   expenseForMember,
@@ -30,8 +32,18 @@ import {
 } from "./access.js";
 import { bodyOf, limitFrom, includeVoidedFrom } from "./requestParsing.js";
 
-export function createRouter() {
+// `suggestions` answers the suggestion routes; `suggestionLimiter` limits how often one user asks.
+export function createRouter({ suggestions, suggestionLimiter }) {
   const router = express.Router();
+
+  // Counts one request for the caller, or refuses it with 429 and how long to wait.
+  function limitSuggestions(req, res) {
+    const waitMs = suggestionLimiter.take(req.user.id);
+    if (waitMs > 0) {
+      res.set("Retry-After", String(Math.ceil(waitMs / 1000)));
+      throw new AppError(ErrorCode.RATE_LIMITED, "too many suggestions; wait a moment and try again");
+    }
+  }
 
   // ----- groups and members -----
 
@@ -90,6 +102,26 @@ export function createRouter() {
     await groupForMember(req.user.id, req.params.groupId);
     await deleteGroupAndRecords(req.params.groupId, req.user.id);
     res.json({ deleted: true });
+  });
+
+  // ----- suggestions for the expense form (see docs/suggestions.md) -----
+
+  // Body { "description": "..." } -> { category, source } ("model" or "fallback").
+  router.post("/groups/:groupId/suggestions/category", async (req, res) => {
+    const body = bodyOf(req);
+    await groupForActiveMember(req.user.id, req.params.groupId);
+    limitSuggestions(req, res);
+    res.json(await suggestions.suggestCategory(body.description));
+  });
+
+  // Body { "text": "dinner 900 with Bela" } -> a draft expense for the form (nothing is saved).
+  router.post("/groups/:groupId/suggestions/draft", async (req, res) => {
+    const body = bodyOf(req);
+    const group = await groupForActiveMember(req.user.id, req.params.groupId);
+    limitSuggestions(req, res);
+    const members = group.members.filter((member) => !member.left).map((member) => ({ id: member.id, name: member.name }));
+    const me = memberOfUser(group, req.user.id);
+    res.json(await suggestions.draftExpense({ text: body.text, members, meId: me === null ? null : me.id }));
   });
 
   // ----- balances (worked out from the stored records) -----

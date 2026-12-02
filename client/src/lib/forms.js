@@ -2,6 +2,7 @@
 // These checks only save a round trip: the API checks everything again and has the final word.
 
 import { splitEqually } from "../../../src/splits.js";
+import { CATEGORIES, DEFAULT_CATEGORY } from "../../../src/categories.js";
 import { parseAmountText, paiseToAmountText, formatPaise } from "./money.js";
 
 // ----- groups -----
@@ -17,7 +18,7 @@ export function parseMemberNames(text) {
 // ----- expenses -----
 //
 // The state of the expense form:
-//   { description, amountText, payerId, participantIds: [ids], splitMode: "equal" | "exact",
+//   { description, amountText, payerId, participantIds: [ids], category, splitMode: "equal" | "exact",
 //     exactAmountTexts: { [memberId]: "12.50" } }
 
 export function emptyExpenseForm(members) {
@@ -26,8 +27,26 @@ export function emptyExpenseForm(members) {
     amountText: "",
     payerId: members.length > 0 ? members[0].id : "",
     participantIds: members.map((member) => member.id),
+    category: DEFAULT_CATEGORY,
     splitMode: "equal",
     exactAmountTexts: {},
+  };
+}
+
+// A draft from the API (see api/client.js, draftExpense) -> the form state, shared equally. Only
+// what the group really has is used: a payer or participant that is not among `members` is
+// dropped, and the form's own defaults (the first member pays, everybody shares) fill the gap.
+export function formFromDraft(draft, members) {
+  const blank = emptyExpenseForm(members);
+  const memberIds = members.map((member) => member.id);
+  const participantIds = draft.participantIds.filter((id) => memberIds.includes(id));
+  return {
+    ...blank,
+    description: draft.description,
+    amountText: draft.amountText,
+    payerId: memberIds.includes(draft.payerId) ? draft.payerId : blank.payerId,
+    participantIds: participantIds.length > 0 ? participantIds : blank.participantIds,
+    category: CATEGORIES.includes(draft.category) ? draft.category : DEFAULT_CATEGORY,
   };
 }
 
@@ -58,6 +77,7 @@ export function formFromExpense(expense, members) {
     amountText: paiseToAmountText(expense.totalPaise),
     payerId: expense.payerId,
     participantIds,
+    category: expense.category ?? DEFAULT_CATEGORY,
     splitMode: isEqual ? "equal" : "exact",
     exactAmountTexts,
   };
@@ -141,7 +161,7 @@ export function buildExpensePayload(form, members) {
   if (errors.length > 0) {
     return { ok: false, errors };
   }
-  return { ok: true, payload: { description, payerId: form.payerId, totalPaise: amount.paise, shares } };
+  return { ok: true, payload: { description, payerId: form.payerId, totalPaise: amount.paise, shares, category: form.category } };
 }
 
 // ----- settlements -----

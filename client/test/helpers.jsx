@@ -87,6 +87,8 @@ export function makeFakeApi() {
     removeMember: vi.fn(),
     addBackMember: vi.fn(),
     hideGroup: vi.fn(),
+    suggestCategory: vi.fn(),
+    draftExpense: vi.fn(),
     deleteGroup: vi.fn(),
     getBalances: vi.fn(),
     getSuggestedPayments: vi.fn(),

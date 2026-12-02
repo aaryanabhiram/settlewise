@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 
 import { startApiTest, stopApiTest, emptyAllCollections } from "./apiHarness.js";
 import { createApiClient, ApiError } from "../client/src/api/client.js";
-import { emptyExpenseForm, buildExpensePayload, formFromExpense, emptySettlementForm, buildSettlementPayload } from "../client/src/lib/forms.js";
+import { emptyExpenseForm, buildExpensePayload, formFromDraft, formFromExpense, emptySettlementForm, buildSettlementPayload } from "../client/src/lib/forms.js";
 import { splitEqually } from "../src/splits.js";
 import { makeRandom } from "./prng.js";
 import { createCookieJar } from "./cookieJar.js";
@@ -285,4 +285,29 @@ test("the group lifecycle through the client: leave, read-only, remove, add back
   assert.deepEqual(await asha.deleteGroup(group.id), { deleted: true });
   assert.deepEqual(await asha.listGroups(), []);
   await assert.rejects(asha.getGroup(group.id), (error) => error.status === 404);
+});
+
+test("suggestions through the client, with no model set up: a category and a draft, and the draft's form is accepted by the server", async () => {
+  const { api } = newBrowser();
+  await api.register({ email: "suggest@example.com", displayName: "Suri", password: TEST_PASSWORD });
+  const group = await api.createGroup("Suggestions", ["Bela", "Chirag"]);
+  const ids = group.members.map((member) => member.id);
+
+  assert.deepEqual(await api.suggestCategory(group.id, "Uber to airport"), { category: "Travel", source: "fallback" });
+
+  const draft = await api.draftExpense(group.id, "Dinner 1,250.50 with Bela");
+  assert.equal(draft.source, "fallback");
+  assert.equal(draft.amountText, "1250.50");
+  assert.deepEqual(draft.participantIds, [ids[0], ids[1]]);
+
+  // what the form does with the draft, then what the server says to it
+  const built = buildExpensePayload(formFromDraft(draft, group.members), group.members);
+  assert.equal(built.ok, true);
+  const saved = await api.createExpense(group.id, built.payload);
+  assert.equal(saved.category, "Food");
+  assert.equal(saved.totalPaise, 125050);
+  assert.equal(saved.shares.reduce((sum, share) => sum + share.amountPaise, 0), 125050);
+
+  await assert.rejects(api.draftExpense(group.id, ""), (error) => error.status === 400 && error.code === "invalid_input");
+  await assert.rejects(api.suggestCategory(group.id, "x".repeat(101)), (error) => error.status === 400);
 });

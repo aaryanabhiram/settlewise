@@ -19,13 +19,13 @@ The project is being built from the inside out. The first pieces are the parts t
 | React web client (groups, expenses with edit history and conflict handling, settlements, balances) | Done |
 | Accounts: registration, login and logout, groups that belong to their members, access checks on every route | Done |
 | Group lifecycle: leaving a group, the leader removing a member or adding one back, taking a group off one's list, deleting a group | Done |
-| AI-assisted expense categorization | Not started |
+| AI-assisted expense entry: a category suggested for each expense and "quick add" from a sentence, using an optional local language model (Ollama) with a plain-rule fallback | Done |
 | Deployment | Not started |
 
 ## Requirements
 
 - Node.js 22 or newer. Developed and tested on Node.js 24.11.1 with npm 11.6.2; other versions have not been tested.
-- Server dependencies: [Express](https://expressjs.com/) 5 (the HTTP layer) and [Mongoose](https://mongoosejs.com/) (the database layer), both at runtime; [mongodb-memory-server](https://github.com/typegoose/mongodb-memory-server) for tests only.
+- Server dependencies: [Express](https://expressjs.com/) 5 (the HTTP layer) and [Mongoose](https://mongoosejs.com/) (the database layer), both at runtime (the optional language model is reached with Node's built-in `fetch`: no further package); [mongodb-memory-server](https://github.com/typegoose/mongodb-memory-server) for tests only.
 - Client dependencies (in `client/`): [React](https://react.dev/) 19 at runtime; [Vite](https://vite.dev/), Vitest, jsdom and React Testing Library for building and testing.
 - Versions are pinned exactly in each `package.json`, and each `package-lock.json` records every installed package. The client needs Node.js 22.13 or newer.
 - The database tests start a real MongoDB server (version 7.0.14, pinned in `package.json`). `npm install` downloads that server once (the download is about 600 MB; the extracted server kept in the cache is about 60 MB) into `.cache/mongodb-binaries` in your home folder, where every project that uses it shares it. Set `MONGOMS_DOWNLOAD_DIR` to use another folder. No separate MongoDB installation is needed.
@@ -60,6 +60,8 @@ npm run dev
 ```
 
 Then open <http://127.0.0.1:5173>. The development server passes API requests on to the server, so no extra settings are needed. See [the client notes](docs/client.md).
+
+Category suggestions and quick add work without any setup, using plain rules. To let a language model do them, run [Ollama](https://ollama.com), pull a model (`ollama pull qwen2.5:3b`) and start the server with `OLLAMA_URL=http://127.0.0.1:11434` (see [suggestions](docs/suggestions.md)).
 
 ## Running the tests
 
@@ -183,6 +185,8 @@ src/auth/cookies.js     the session cookie
 src/auth/loginLimiter.js  slowing down password guessing
 src/accounts.js        registering and checking logins
 src/membership.js      adding people to a group by name or email
+src/categories.js      the fixed list of expense categories
+src/ai/                suggestions: the Ollama client, the plain-rule fallback, reading a model's answer, a limit on requests
 src/memberRules.js     rules about who is in a group, who left it and who leads it
 src/lifecycle.js       leaving a group, removing a member, bringing one back
 src/emails.js          the rule for email addresses
@@ -196,4 +200,4 @@ test/                   tests (node:test), a seeded random generator, a brute-fo
 docs/                   design notes
 ```
 
-Design notes: [money and splits](docs/money-and-splits.md) (accepted formats, remainder rule, limitations), [net balances](docs/net-balances.md) (sign convention, rules, why balances sum to zero, limitations), [debt simplification](docs/debt-simplification.md) (the greedy method, its guarantees and its limits), [groups and members](docs/persistence.md) (data model, rules, errors, the atomic add, limitations), [expenses, settlements and stored balances](docs/expenses-and-settlements.md) (versioned edits and history, voiding, settlements, how balances are derived, limitations), the [HTTP API](docs/http-api.md) (running it, endpoints, error format, limitations) the [web client](docs/client.md) (running it, what it does, how it is built, tests, limitations) [accounts and access](docs/accounts.md) (how registration, login, sessions and group access work, what is protected, limitations) and [leaving and deleting](docs/group-lifecycle.md) (the rules for leaving, removing and deleting, what is atomic, limitations).
+Design notes: [money and splits](docs/money-and-splits.md) (accepted formats, remainder rule, limitations), [net balances](docs/net-balances.md) (sign convention, rules, why balances sum to zero, limitations), [debt simplification](docs/debt-simplification.md) (the greedy method, its guarantees and its limits), [groups and members](docs/persistence.md) (data model, rules, errors, the atomic add, limitations), [expenses, settlements and stored balances](docs/expenses-and-settlements.md) (versioned edits and history, voiding, settlements, how balances are derived, limitations), the [HTTP API](docs/http-api.md) (running it, endpoints, error format, limitations) the [web client](docs/client.md) (running it, what it does, how it is built, tests, limitations) [accounts and access](docs/accounts.md) (how registration, login, sessions and group access work, what is protected, limitations) and [leaving and deleting](docs/group-lifecycle.md) (the rules for leaving, removing and deleting, what is atomic, limitations) and [suggestions](docs/suggestions.md) (categories and quick add: setting up the model, what is sent to it, what is trusted, limitations).
