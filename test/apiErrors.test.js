@@ -158,7 +158,7 @@ test("responses are JSON, are not cacheable, and do not announce the framework",
 test("GET /health reports ok while the database is connected", async () => {
   const response = await call("GET", "/health");
   assert.equal(response.status, 200);
-  assert.deepEqual(response.body, { status: "ok" });
+  assert.deepEqual(response.body, { status: "ok", suggestions: "rules" }); // this server has no model
 });
 
 // ---------- robustness: random bodies never cause a 500 ----------

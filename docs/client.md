@@ -25,7 +25,7 @@ Open <http://127.0.0.1:5173>.
 | `npm run preview` | Serves the built files locally. |
 | `npm test` | Runs the client's tests. |
 
-In development the browser talks only to the Vite server. It passes the API's paths (`/groups`, `/expenses`, `/settlements`, `/auth`, `/health`) on to the API at `http://127.0.0.1:3000`, so everything is one origin and the API needs no CORS settings. Set `API_URL` to point at another API address. The production build contains no server: serving `client/dist/` together with the API on one origin, or allowing cross-origin requests, is a decision for deployment.
+In development the browser talks only to the Vite server. It passes the API's paths (`/groups`, `/expenses`, `/settlements`, `/auth`, `/health`) on to the API at `http://127.0.0.1:3000`, so everything is one origin and the API needs no CORS settings. Set `API_URL` to point at another API address. The production build contains no server: start the API with `CLIENT_DIST=client/dist` and it serves the built files together with the API on one origin (the files in `/assets` are cached for a year because their names change with their content; `index.html` is always fetched again). Allowing cross-origin requests is not supported. See [deployment.md](deployment.md).
 
 ## What you can do
 
@@ -98,6 +98,6 @@ jsdom is a simulation of a browser, not a browser. The pieces that cross from th
 - **Lists show at most 200 expenses and 200 payments** of a group; there is no paging.
 - **Rupees only**, typed as digits with at most two decimals (no thousands separators). Dates are shown in the Indian style (for example 14 Oct 2026) in the browser's time zone.
 - **Accessibility** has had the basics (labels on every field, alerts announced, keyboard use) but has not been audited with assistive technology.
-- **Production serving and CORS are not set up** (see above).
+- **No CORS:** the client works only from the address that serves it (the development server or the API with `CLIENT_DIST`).
 - Verified with the Vite development server and the built-in jsdom tests, and by hand in Chromium-based browsers at desktop and phone widths, in both the light and the dark version; other browsers have not been tried.
 - Tested with React 19.2.8, Vite 8.3.3 and Vitest 4.1.11 on Node.js 24.11.1.

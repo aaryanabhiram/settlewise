@@ -38,6 +38,7 @@ Because a browser attaches the cookie to every request, a page on another websit
 
 - A failed login always gets the same answer ("email or password is incorrect"), whether or not the address has an account, and takes about the same time: when the address is unknown, the password is checked against a stored value that belongs to nobody, so the time does not give the answer away.
 - After 8 failed attempts within 15 minutes for the same address from the same network address, further attempts are refused with `429` (even with the right password) until the oldest of those failures is 15 minutes old. A correct login clears the count.
+- Behind a proxy the "network address" comes from the forwarding header, counted from the end by the number of proxies that `TRUST_PROXY` states, so an address that a caller writes into the header themselves is not believed (see [deployment.md](deployment.md)). Without a proxy the header is ignored altogether.
 - Counting by address *and* network address means a stranger cannot lock somebody out of their own account from elsewhere, and one person cannot lock out everybody behind the same router.
 
 ## What is not protected, or not done
@@ -46,7 +47,7 @@ Because a browser attaches the cookie to every request, a page on another websit
 - **No password reset or change, and no way to delete an account.** A forgotten password cannot be recovered.
 - **The login limit is kept in the server's memory**: it is forgotten when the server restarts and would not be shared between several servers. Registering is not rate limited.
 - **Finding people by email:** a logged-in member who adds somebody by email learns whether that address has an account.
-- **No HTTPS is provided.** Passwords and the cookie travel in clear text unless a deployment puts HTTPS in front and sets `COOKIE_SECURE=true`.
+- **No HTTPS is provided by the server itself.** Passwords and the cookie travel in clear text unless a deployment puts HTTPS in front and sets `COOKIE_SECURE=true`, which also makes the server send `Strict-Transport-Security` ([deployment.md](deployment.md)).
 - **Only two roles:** the leader and ordinary members. Every member who is still in a group can add people, expenses and payments, and edit or void them. Leadership cannot be handed over and the leader cannot leave.
 - **Groups created before accounts existed** (in a database made by an older version) have no members linked to accounts, so nobody can open them. There is no migration.
 - **Check then act:** a request first checks that the caller is a member and then does its work as separate steps, so a request that arrives while the caller is being removed from the group may still be served once. The changes to a member themselves (leaving, being removed, coming back) are single atomic updates; the rule that a member must be settled up to leave is a check made just before, not a lock (see [group-lifecycle.md](group-lifecycle.md)).

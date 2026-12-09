@@ -20,7 +20,7 @@ The project is being built from the inside out. The first pieces are the parts t
 | Accounts: registration, login and logout, groups that belong to their members, access checks on every route | Done |
 | Group lifecycle: leaving a group, the leader removing a member or adding one back, taking a group off one's list, deleting a group | Done |
 | AI-assisted expense entry: a category suggested for each expense and "quick add" from a sentence, using an optional local language model (Ollama) with a plain-rule fallback | Done |
-| Deployment | Not started |
+| Deployment: the server also serves the built web client, security headers, a request log, settings for a hosted database, proxy and language model, a deployment guide and an outside check (smoke test) | Prepared and tested locally; not yet deployed |
 
 ## Requirements
 
@@ -61,7 +61,18 @@ npm run dev
 
 Then open <http://127.0.0.1:5173>. The development server passes API requests on to the server, so no extra settings are needed. See [the client notes](docs/client.md).
 
-Category suggestions and quick add work without any setup, using plain rules. To let a language model do them, run [Ollama](https://ollama.com), pull a model (`ollama pull qwen2.5:3b`) and start the server with `OLLAMA_URL=http://127.0.0.1:11434` (see [suggestions](docs/suggestions.md)).
+Category suggestions and quick add work without any setup, using plain rules. To let a language model do them, either run [Ollama](https://ollama.com) on your computer (`ollama pull qwen2.5:3b`, then start the server with `OLLAMA_URL=http://127.0.0.1:11434`) or use a hosted model through `AI_BASE_URL`, `AI_API_KEY` and `AI_MODEL` (see [suggestions](docs/suggestions.md)).
+
+## Running it as one service
+
+```bash
+npm ci
+npm run install:client
+npm run build                       # writes client/dist
+CLIENT_DIST=client/dist MONGODB_URI="mongodb://127.0.0.1:27017/expenses" npm start
+```
+
+The server then serves the web client and the API from one address (<http://127.0.0.1:3000>). [Deployment](docs/deployment.md) describes running it on the internet (hosting settings, the database, the proxy, security headers and an outside check, `npm run smoke`).
 
 ## Running the tests
 
@@ -186,7 +197,12 @@ src/auth/loginLimiter.js  slowing down password guessing
 src/accounts.js        registering and checking logins
 src/membership.js      adding people to a group by name or email
 src/categories.js      the fixed list of expense categories
-src/ai/                suggestions: the Ollama client, the plain-rule fallback, reading a model's answer, a limit on requests
+src/ai/                suggestions: the Ollama and hosted-model clients, the plain-rule fallback, reading a model's answer, a limit on requests
+src/api/securityHeaders.js  the security headers on every response
+src/api/staticFiles.js  serving the built web client
+src/api/requestLog.js   one log line per request, without private details
+scripts/                the outside check of a running address (smoke test)
+render.yaml             the web service described for Render
 src/memberRules.js     rules about who is in a group, who left it and who leads it
 src/lifecycle.js       leaving a group, removing a member, bringing one back
 src/emails.js          the rule for email addresses
@@ -200,4 +216,4 @@ test/                   tests (node:test), a seeded random generator, a brute-fo
 docs/                   design notes
 ```
 
-Design notes: [money and splits](docs/money-and-splits.md) (accepted formats, remainder rule, limitations), [net balances](docs/net-balances.md) (sign convention, rules, why balances sum to zero, limitations), [debt simplification](docs/debt-simplification.md) (the greedy method, its guarantees and its limits), [groups and members](docs/persistence.md) (data model, rules, errors, the atomic add, limitations), [expenses, settlements and stored balances](docs/expenses-and-settlements.md) (versioned edits and history, voiding, settlements, how balances are derived, limitations), the [HTTP API](docs/http-api.md) (running it, endpoints, error format, limitations) the [web client](docs/client.md) (running it, what it does, how it is built, tests, limitations) [accounts and access](docs/accounts.md) (how registration, login, sessions and group access work, what is protected, limitations) and [leaving and deleting](docs/group-lifecycle.md) (the rules for leaving, removing and deleting, what is atomic, limitations) and [suggestions](docs/suggestions.md) (categories and quick add: setting up the model, what is sent to it, what is trusted, limitations).
+Design notes: [money and splits](docs/money-and-splits.md) (accepted formats, remainder rule, limitations), [net balances](docs/net-balances.md) (sign convention, rules, why balances sum to zero, limitations), [debt simplification](docs/debt-simplification.md) (the greedy method, its guarantees and its limits), [groups and members](docs/persistence.md) (data model, rules, errors, the atomic add, limitations), [expenses, settlements and stored balances](docs/expenses-and-settlements.md) (versioned edits and history, voiding, settlements, how balances are derived, limitations), the [HTTP API](docs/http-api.md) (running it, endpoints, error format, limitations) the [web client](docs/client.md) (running it, what it does, how it is built, tests, limitations) [accounts and access](docs/accounts.md) (how registration, login, sessions and group access work, what is protected, limitations) and [leaving and deleting](docs/group-lifecycle.md) (the rules for leaving, removing and deleting, what is atomic, limitations) [suggestions](docs/suggestions.md) (categories and quick add: setting up the model, what is sent to it, what is trusted, limitations) and [deployment](docs/deployment.md) (running it on the internet: settings, database, proxy, headers, checks, limitations).

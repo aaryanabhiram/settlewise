@@ -1,0 +1,38 @@
+# The web service as a Render Blueprint (see docs/deployment.md for the steps and the reasons).
+# Values marked "sync: false" are secrets: Render asks for them in the dashboard, so they are
+# never stored in this file or in the repository.
+
+services:
+  - type: web
+    name: settlewise
+    runtime: node
+    plan: free
+    region: singapore # the region nearest the database; change it together with the database
+    buildCommand: npm ci --omit=dev && npm run install:client && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: 24.11.1
+      - key: HOST
+        value: 0.0.0.0
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: TRUST_PROXY
+        value: "3" # measured on Render: its internal proxy, then Cloudflare, then the caller; confirm with the smoke test
+      - key: CLIENT_DIST
+        value: client/dist
+      - key: MONGODB_URI
+        sync: false
+      - key: AI_BASE_URL
+        value: https://api.groq.com/openai/v1
+      - key: AI_MODEL
+        value: openai/gpt-oss-20b # a reasoning model; look up current names in the provider's console
+      - key: AI_MAX_TOKENS
+        value: "2000" # room for the model's thinking as well as its answer
+      - key: AI_REASONING_EFFORT
+        value: low
+      - key: AI_JSON_MODE
+        value: json_object
+      - key: AI_API_KEY
+        sync: false

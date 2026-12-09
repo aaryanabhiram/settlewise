@@ -48,7 +48,7 @@ test("startServer listens on a free port, answers requests and stops cleanly", a
   assert.equal(isDatabaseConnected(), true);
 
   const health = await getJson(`http://127.0.0.1:${server.port}/health`);
-  assert.deepEqual(health, { status: 200, body: { status: "ok" } });
+  assert.deepEqual(health, { status: 200, body: { status: "ok", suggestions: "rules" } });
 
   await server.stop();
   assert.equal(isDatabaseConnected(), false, "the database connection is closed");
@@ -130,7 +130,7 @@ test("/health says 503 unavailable once the database connection is gone", async 
   const server = await startServer({ databaseUri: database.getUri(), port: 0 });
   await disconnectFromDatabase();
   const health = await getJson(`http://127.0.0.1:${server.port}/health`);
-  assert.deepEqual(health, { status: 503, body: { status: "unavailable" } });
+  assert.deepEqual(health, { status: 503, body: { status: "unavailable", suggestions: "rules" } });
   await server.stop();
 });
 
@@ -195,7 +195,7 @@ test("npm start's entry point (src/server.js) serves requests using MONGODB_URI 
   const run = runServerProcess({ MONGODB_URI: database.getUri(), PORT: String(port) });
   try {
     await waitForOutput(run, new RegExp(`listening on http://127\\.0\\.0\\.1:${port}`));
-    assert.deepEqual(await getJson(`http://127.0.0.1:${port}/health`), { status: 200, body: { status: "ok" } });
+    assert.deepEqual(await getJson(`http://127.0.0.1:${port}/health`), { status: 200, body: { status: "ok", suggestions: "rules" } });
 
     // the real process needs a login like any other client: register (which logs in), then use the cookie
     const jar = createCookieJar();
@@ -231,4 +231,33 @@ test("the entry point exits with code 1 when PORT is invalid", async () => {
   const run = runServerProcess({ MONGODB_URI: database.getUri(), PORT: "70000" });
   assert.equal(await run.exited, 1);
   assert.match(run.output().stderr, /PORT must be a whole number from 1 to 65535/);
+});
+
+test("logRequests writes one line per request to the console, and nothing when it is off", async () => {
+  const lines = [];
+  const original = console.log;
+  console.log = (line) => lines.push(line);
+  let quiet;
+  let loud;
+  try {
+    quiet = await startServer({ databaseUri: database.getUri(), port: 0 });
+    await fetch(`http://127.0.0.1:${quiet.port}/no/such/route?secret=1`);
+    await quiet.stop();
+    assert.deepEqual(lines, [], "logging is off unless asked for");
+
+    loud = await startServer({ databaseUri: database.getUri(), port: 0, logRequests: true });
+    await fetch(`http://127.0.0.1:${loud.port}/no/such/route?secret=1`);
+    await loud.stop();
+
+    loud = await startServer({ databaseUri: database.getUri(), port: 0, logRequests: true, logAddresses: true, trustProxy: 1 });
+    await fetch(`http://127.0.0.1:${loud.port}/no/such/route`, { headers: { "X-Forwarded-For": "6.6.6.6, 198.51.100.7" } });
+    await loud.stop();
+    loud = null;
+  } finally {
+    console.log = original;
+    if (loud) await loud.stop();
+  }
+  assert.equal(lines.length, 2);
+  assert.match(lines[0], /^GET \/no\/such\/route 401 \d+ms$/);
+  assert.match(lines[1], /^GET \/no\/such\/route 401 \d+ms from 198\.51\.100\.7$/, "the address the proxy count selects");
 });

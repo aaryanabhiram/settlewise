@@ -6,7 +6,21 @@ import { readConfig } from "../src/config.js";
 const URI = "mongodb://127.0.0.1:27017/expenses";
 
 // what the settings of the language model are when none of them is given
-const NO_MODEL_DEFAULTS = { ollamaUrl: null, ollamaModel: "qwen2.5:3b", ollamaTimeoutMs: 20000 };
+const NO_MODEL_DEFAULTS = {
+  ollamaUrl: null,
+  ollamaModel: "qwen2.5:3b",
+  ollamaTimeoutMs: 20000,
+  aiBaseUrl: null,
+  aiApiKey: null,
+  aiModel: null,
+  aiJsonMode: "json_object",
+  aiTimeoutMs: 20000,
+  aiMaxTokens: 300,
+  aiReasoningEffort: null,
+  trustProxy: 0,
+  logAddresses: false,
+  clientDist: null,
+};
 
 test("readConfig returns the uri, the default port 3000 and the local-only host", () => {
   assert.deepEqual(readConfig({ MONGODB_URI: URI }), { ...NO_MODEL_DEFAULTS, databaseUri: URI, port: 3000, host: "127.0.0.1", secureCookies: false });

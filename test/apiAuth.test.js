@@ -347,7 +347,7 @@ test("every route except /health and the /auth routes is 401 without a login (ex
 test("/health needs no login", async () => {
   const response = await running.anonymousCall("GET", "/health");
   assert.equal(response.status, 200);
-  assert.deepEqual(response.body, { status: "ok" });
+  assert.deepEqual(response.body, { status: "ok", suggestions: "rules" });
 });
 
 test("the 401 for a request with a body is decided before the body is read: bad JSON from a stranger is still a 400 about the JSON", async () => {

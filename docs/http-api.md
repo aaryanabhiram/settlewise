@@ -15,7 +15,11 @@ MONGODB_URI="mongodb://127.0.0.1:27017/expenses" npm start
 | `PORT` | Optional, 1 to 65535. Default 3000. |
 | `HOST` | Optional. Address to listen on. Default `127.0.0.1`, which accepts connections from this computer only. Listening on every interface (`HOST=0.0.0.0`) should be a deliberate choice: logins work, but they are only protected if the traffic travels over HTTPS (see `COOKIE_SECURE`). |
 | `COOKIE_SECURE` | Optional, `true` or `false`. Default `false`. Set it to `true` when the application is served over HTTPS: the login cookie is then marked `Secure`, so browsers never send it over plain HTTP. |
-| `OLLAMA_URL`, `OLLAMA_MODEL`, `OLLAMA_TIMEOUT_MS` | Optional. The language model behind the suggestions; see [suggestions.md](suggestions.md). Without `OLLAMA_URL` plain rules answer. |
+| `OLLAMA_URL`, `OLLAMA_MODEL`, `OLLAMA_TIMEOUT_MS` | Optional. A language model on this computer behind the suggestions; see [suggestions.md](suggestions.md). Without a model plain rules answer. |
+| `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL`, `AI_JSON_MODE`, `AI_TIMEOUT_MS`, `AI_MAX_TOKENS`, `AI_REASONING_EFFORT` | Optional. A hosted language model instead of Ollama; see [suggestions.md](suggestions.md). |
+| `TRUST_PROXY` | Optional, 0 to 5. How many proxies stand in front of the server. Default 0. See [deployment.md](deployment.md). |
+| `LOG_ADDRESSES` | Optional, `true` or `false`. Default `false`. Adds the caller's address to each request-log line, to check `TRUST_PROXY` (see [deployment.md](deployment.md)). |
+| `CLIENT_DIST` | Optional. The folder of the built web client (`client/dist`); when set, the server serves it from the same address as the API. |
 
 The process exits with code 1 and a message if the settings are missing or invalid. On SIGINT (Ctrl+C) or SIGTERM it stops accepting connections, closes the database connection and exits; the shutdown function itself is tested, the signal handlers that call it are not.
 
@@ -58,7 +62,7 @@ Every error has the same shape:
 
 | Method and path | Response |
 |---|---|
-| `GET /health` | `200 {"status":"ok"}` while the database connection is open, otherwise `503 {"status":"unavailable"}`. |
+| `GET /health` | `200 {"status":"ok","suggestions":"rules"}` while the database connection is open, otherwise `503 {"status":"unavailable","suggestions":"rules"}`. `suggestions` is `"model"` when a language model is configured and `"rules"` when not (it does not say whether the model is working). |
 
 ### Accounts and login
 
@@ -150,7 +154,7 @@ Nothing about balances is stored; each request works them out from the group's c
 - **The login limit lives in the server's memory:** it is forgotten when the server restarts and is not shared between several servers. Registration itself is not rate limited.
 - **Adding a person by email tells a logged-in group member whether that address has an account.**
 - **Groups created before accounts existed belong to nobody** and cannot be opened by anyone; there is no migration.
-- No CORS headers, no HTTPS (a deployment must provide it and set `COOKIE_SECURE=true`), and no request logging. A browser client on another origin, a public deployment, or limits on abuse each need a further decision. Behind a reverse proxy that rewrites the `Host` header, the same-origin check would need that header passed on unchanged.
+- No CORS headers: the web client is served from the same address as the API (`CLIENT_DIST`), and a client on another origin is not supported. The server speaks plain HTTP: a deployment's proxy must provide HTTPS, and `COOKIE_SECURE=true` must be set (see [deployment.md](deployment.md), which also describes the security headers and the request log). Behind a reverse proxy that rewrites the `Host` header, the same-origin check would need that header passed on unchanged.
 - Body decoding is done by Express's JSON reader, which accepts any `utf-*` charset name; other charsets get `415`.
 - A request with an empty body sent as `application/json` is read as `{}` and then fails the field checks with `400`.
 - Lists have a `limit` but no paging offset.

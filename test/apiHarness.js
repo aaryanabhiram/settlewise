@@ -9,6 +9,7 @@
 
 import { MongoMemoryServer } from "mongodb-memory-server";
 
+import { createApp } from "../src/api/app.js";
 import { startServer } from "../src/startServer.js";
 import { Group } from "../src/db/groupModel.js";
 import { Expense } from "../src/db/expenseModel.js";
@@ -21,7 +22,8 @@ export const TEST_PASSWORD = "correct horse battery";
 const TEST_PASSWORD_COST = 10; // password hashing at the cost of a quick test, not of real use
 
 // `options.secureCookies` starts the server with the Secure login cookie switched on;
-// `options.aiClient` gives it a (fake) language model for the suggestions.
+// `options.aiClient` gives it a (fake) language model for the suggestions; `options.trustProxy` and
+// `options.clientDist` are passed on as they are (the number of proxies in front, the built client).
 export async function startApiTest(options = {}) {
   const database = await MongoMemoryServer.create();
   const server = await startServer({
@@ -30,6 +32,8 @@ export async function startApiTest(options = {}) {
     passwordCost: TEST_PASSWORD_COST,
     secureCookies: options.secureCookies ?? false,
     aiClient: options.aiClient ?? null,
+    trustProxy: options.trustProxy ?? 0,
+    clientDist: options.clientDist ?? null,
   });
   const baseUrl = `http://127.0.0.1:${server.port}`;
   await Promise.all([Group.init(), Expense.init(), Settlement.init(), User.init(), Session.init()]);
@@ -90,6 +94,47 @@ export async function startApiTest(options = {}) {
     database,
     server,
   };
+}
+
+// A second application, on its own port, that uses the database of the one started by
+// startApiTest (the process has a single database connection, so a test file cannot start two
+// of those). For tests that need servers set up differently. Returns { baseUrl, anonymousCall, stop }.
+export async function startExtraApp(options = {}) {
+  const app = createApp({
+    passwordCost: TEST_PASSWORD_COST,
+    secureCookies: options.secureCookies ?? false,
+    aiClient: options.aiClient ?? null,
+    trustProxy: options.trustProxy ?? 0,
+    clientDist: options.clientDist ?? null,
+  });
+  const httpServer = await new Promise((resolve, reject) => {
+    const listening = app.listen(0, "127.0.0.1", (error) => (error ? reject(error) : resolve(listening)));
+  });
+  const baseUrl = `http://127.0.0.1:${httpServer.address().port}`;
+
+  async function anonymousCall(method, path, body, callOptions = {}) {
+    const headers = { ...callOptions.headers };
+    if (body !== undefined) {
+      headers["Content-Type"] = "application/json";
+    }
+    const response = await fetch(baseUrl + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    const text = await response.text();
+    let parsed = null;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      // not JSON
+    }
+    return { status: response.status, headers: response.headers, body: parsed, text };
+  }
+
+  async function stop() {
+    await new Promise((resolve) => {
+      httpServer.closeAllConnections();
+      httpServer.close(resolve);
+    });
+  }
+  return { baseUrl, anonymousCall, stop };
 }
 
 // Creates a group over HTTP as the caller and returns it together with the ids of its members.

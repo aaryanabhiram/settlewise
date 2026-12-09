@@ -10,6 +10,8 @@ import { createSuggestionService } from "../ai/suggestions.js";
 import { createRouter } from "./routes.js";
 import { attachUser, createAuthRouter, requireLogin } from "./authRoutes.js";
 import { requireSameOrigin } from "./sameOrigin.js";
+import { createSecurityHeaders } from "./securityHeaders.js";
+import { createStaticFiles } from "./staticFiles.js";
 import { handleUnknownRoute, handleError } from "./errorHandling.js";
 import { isDatabaseConnected } from "../db/connection.js";
 
@@ -27,24 +29,43 @@ function forbidCaching(req, res, next) {
 // `limiter`: counts failed logins (tests pass one with their own clock).
 // `aiClient`: the language model behind the suggestions (an Ollama client), or null for none.
 // `suggestionLimiter`: limits how often one user may ask for suggestions.
+// `trustProxy`: how many proxies stand in front of the server (0 = none). Express then takes the
+// caller's address (req.ip) from the forwarding header that many steps from its end; a header the
+// caller forged is further left and is ignored. The same-origin check does not use forwarding
+// headers at all, only the Host header.
+// `clientDist`: the folder of the built web client to serve, or null to serve the API only.
+// `requestLog`: called for every request (see requestLog.js), or null for no log.
 export function createApp({
   passwordCost,
   secureCookies = false,
   limiter = createLoginLimiter(),
   aiClient = null,
   suggestionLimiter = createRequestLimiter(),
+  trustProxy = 0,
+  clientDist = null,
+  requestLog = null,
 } = {}) {
+  const staticFiles = clientDist === null ? null : createStaticFiles(clientDist); // fails here if there is no build
   const accounts = createAccountService({ cost: passwordCost });
   const suggestions = createSuggestionService({ client: aiClient });
 
   const app = express();
   app.disable("x-powered-by"); // do not announce the framework in every response
+  app.set("trust proxy", trustProxy);
+  app.use(createSecurityHeaders({ https: secureCookies }));
+  if (requestLog !== null) {
+    app.use(requestLog);
+  }
   app.use(forbidCaching);
 
   app.get("/health", (req, res) => {
     const ready = isDatabaseConnected();
-    res.status(ready ? 200 : 503).json({ status: ready ? "ok" : "unavailable" });
+    res.status(ready ? 200 : 503).json({ status: ready ? "ok" : "unavailable", suggestions: aiClient === null ? "rules" : "model" });
   });
+
+  if (staticFiles !== null) {
+    app.use(staticFiles); // before the login check: the page itself is public
+  }
 
   app.use(requireSameOrigin);
 
