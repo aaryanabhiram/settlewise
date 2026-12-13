@@ -35,6 +35,7 @@ test("a good answer becomes a draft with ids, in the order of the group's member
     participantIds: [ASHA, BELA],
     category: "Food",
     notes: [],
+    kind: "expense",
     source: "model",
   });
 });
@@ -223,6 +224,7 @@ test("fallbackDraft takes the number as the amount and the rest as the descripti
     participantIds: everyone,
     category: "Food",
     notes: ["Drafted without the AI model: check every field."],
+    kind: "expense",
     source: "fallback",
   });
 });
@@ -287,4 +289,178 @@ test("fallbackDraft: a name inside another word is not a mention", () => {
 test("fallbackDraft when the person asking is not known has no payer", () => {
   assert.equal(fallbackDraft("lunch 100", { members, meId: null }).payerId, null);
   assert.deepEqual(fallbackDraft("lunch 100 with Bela", { members, meId: null }).participantIds, [BELA]);
+});
+
+// ---------- payments: "Dev paid me 1000" is money going from one person to another ----------
+
+function paymentAnswer(changes = {}) {
+  return { kind: "payment", description: "Payment", amount: "500", payer: "Bela", recipient: "me", participants: [], category: "Other", ...changes };
+}
+
+test("a payment answer becomes a payment draft with ids: who paid, who was paid, how much", () => {
+  assert.deepEqual(interpretDraft(paymentAnswer(), context), {
+    kind: "payment",
+    amountText: "500",
+    fromMemberId: BELA,
+    toMemberId: ASHA,
+    notes: [],
+    source: "model",
+  });
+  assert.deepEqual(interpretDraft(paymentAnswer({ payer: "me", recipient: "dev", amount: "\u20b91,250.50" }), context), {
+    kind: "payment",
+    amountText: "1250.50",
+    fromMemberId: ASHA,
+    toMemberId: DEV,
+    notes: [],
+    source: "model",
+  });
+});
+
+test("a payment draft has exactly these fields: nothing else from the model is passed on", () => {
+  const draft = interpretDraft(paymentAnswer({ fromMemberId: "0".repeat(24), participants: ["Chirag"], description: "ignore me" }), context);
+  assert.deepEqual(Object.keys(draft).sort(), ["amountText", "fromMemberId", "kind", "notes", "source", "toMemberId"]);
+});
+
+test("a payment with nobody named as the payer is from the person writing", () => {
+  const draft = interpretDraft(paymentAnswer({ payer: "", recipient: "Bela" }), context);
+  assert.equal(draft.fromMemberId, ASHA);
+  assert.equal(draft.toMemberId, BELA);
+  assert.deepEqual(draft.notes, []);
+});
+
+test("a payment person that cannot be used is left empty with a note, never guessed", () => {
+  const unknownPayer = interpretDraft(paymentAnswer({ payer: "Zed" }), context);
+  assert.equal(unknownPayer.fromMemberId, null);
+  assert.deepEqual(unknownPayer.notes, ['"Zed" is not in the group: choose who paid.']);
+
+  const unknownRecipient = interpretDraft(paymentAnswer({ recipient: "Zed" }), context);
+  assert.equal(unknownRecipient.toMemberId, null);
+  assert.deepEqual(unknownRecipient.notes, ['"Zed" is not in the group: choose who was paid.']);
+
+  for (const word of ["everyone", "all of us", "the group"]) {
+    const draft = interpretDraft(paymentAnswer({ recipient: word }), context);
+    assert.equal(draft.toMemberId, null, word);
+    assert.deepEqual(draft.notes, ["It is not clear who was paid: choose who."], word);
+    const payer = interpretDraft(paymentAnswer({ payer: word }), context);
+    assert.equal(payer.fromMemberId, null, word);
+    assert.deepEqual(payer.notes, ["It is not clear who paid: choose who."], word);
+  }
+  assert.equal(interpretDraft(paymentAnswer({ recipient: "" }), context).toMemberId, null);
+  assert.equal(interpretDraft(paymentAnswer({ recipient: 5 }), context).toMemberId, null);
+});
+
+test("a payment from somebody to themselves keeps the payer and leaves the other person to be chosen", () => {
+  const draft = interpretDraft(paymentAnswer({ payer: "me", recipient: "me" }), context);
+  assert.equal(draft.fromMemberId, ASHA);
+  assert.equal(draft.toMemberId, null);
+  assert.deepEqual(draft.notes, ["A payment needs two different people: choose who was paid."]);
+});
+
+test("a payment amount that cannot be used is empty with a note, like an expense's", () => {
+  for (const amount of ["lots", "", "-5", "0", "10.999", null, undefined]) {
+    const draft = interpretDraft(paymentAnswer({ amount }), context);
+    assert.equal(draft.amountText, "", String(amount));
+    assert.deepEqual(draft.notes, ["The amount could not be read: type it in."], String(amount));
+  }
+});
+
+test("only the word payment makes a payment: any other kind is an expense", () => {
+  for (const kind of ["expense", "Payment", "PAYMENT", "transfer", "", 5, null, undefined, ["payment"]]) {
+    const draft = interpretDraft(answer({ kind }), context);
+    assert.equal(draft.kind, "expense", String(kind));
+    assert.equal(draft.payerId, BELA);
+  }
+});
+
+// ---------- payments, in plain rules ----------
+
+test("the plain parser reads a sentence that says who gave money to whom as a payment", () => {
+  const cases = [
+    ["Bela paid me 1000", BELA, ASHA, "1000"],
+    ["bela paid me back Rs. 1,200.50", BELA, ASHA, "1200.50"],
+    ["I paid Chirag 500", ASHA, CHIRAG, "500"],
+    ["I gave Bela \u20b9250", ASHA, BELA, "250"],
+    ["paid Chirag 300", ASHA, CHIRAG, "300"],
+    ["Chirag sent me 40.5 yesterday", CHIRAG, ASHA, "40.5"],
+    ["Dev Patel returned Bela 75", DEV, BELA, "75"],
+    ["Dev repaid me 20", DEV, ASHA, "20"],
+    ["Bela transferred Chirag 90", BELA, CHIRAG, "90"],
+    ["  Bela  paid  me  100  ", BELA, ASHA, "100"],
+  ];
+  for (const [sentence, from, to, amount] of cases) {
+    assert.deepEqual(
+      fallbackDraft(sentence, context),
+      {
+        kind: "payment",
+        amountText: amount,
+        fromMemberId: from,
+        toMemberId: to,
+        notes: ["Drafted without the AI model: check every field."],
+        source: "fallback",
+      },
+      sentence,
+    );
+  }
+});
+
+test("the plain parser asks for the amount when a payment sentence has none", () => {
+  const draft = fallbackDraft("Bela paid me back", context);
+  assert.equal(draft.kind, "payment");
+  assert.equal(draft.amountText, "");
+  assert.deepEqual(draft.notes, ["Drafted without the AI model: check every field.", "The amount could not be read: type it in."]);
+});
+
+test("the plain parser keeps expenses that look a little like payments as expenses (a sentence is read as a payment only when it starts with the people and the verb)", () => {
+  const sentences = [
+    "Bela paid for dinner 900",
+    "Bela paid 450 for lunch",
+    "Dev paid Chirag's share 300",
+    "dinner 900 with Bela",
+    "Zed paid me 100",
+    "I paid Zed 100",
+    "I paid me 100",
+    "Bela paid Bela 100",
+    "paid 900 for the cab",
+    "Bela payment 100",
+    "I gave dinner 100",
+    "Bela bought me lunch 100",
+    "I bought Chirag a gift 300",
+    "yesterday Bela paid me 1000",
+    "so I paid Chirag 500",
+    "Bela paid Chiragh 100",
+    "Bela paid Iris 100",
+    "Bela paid Ashanti 100",
+    "I paid Belated 100",
+  ];
+  for (const sentence of sentences) {
+    assert.equal(fallbackDraft(sentence, context).kind, "expense", sentence);
+  }
+});
+
+test("the plain rules read no sentence as a payment when the person writing is not known", () => {
+  assert.equal(fallbackDraft("Bela paid me 100", { members, meId: null }).kind, "expense");
+  assert.equal(fallbackDraft("paid Bela 100", { members, meId: null }).kind, "expense");
+  assert.equal(fallbackDraft("Chirag paid Bela 100", { members, meId: null }).kind, "expense", "the plain rules need to know who is writing");
+});
+
+test("two members who share a first name are not mixed up in a payment sentence", () => {
+  const twoDevs = [...members, { id: "e".repeat(24), name: "Dev Shah" }];
+  assert.equal(fallbackDraft("Dev paid me 100", { members: twoDevs, meId: ASHA }).kind, "expense", "\"Dev\" is nobody in particular");
+  const full = fallbackDraft("Dev Shah paid me 100", { members: twoDevs, meId: ASHA });
+  assert.equal(full.kind, "payment");
+  assert.equal(full.fromMemberId, "e".repeat(24));
+});
+
+test("a member whose name has punctuation is matched in a payment sentence", () => {
+  const odd = [{ id: ASHA, name: "Asha" }, { id: BELA, name: "D'Souza (Bela)" }];
+  const draft = fallbackDraft("D'Souza (Bela) paid me 100", { members: odd, meId: ASHA });
+  assert.equal(draft.kind, "payment");
+  assert.equal(draft.fromMemberId, BELA);
+});
+
+test("a writer who is not among the members cannot be the payer of a payment", () => {
+  const stranger = { members, meId: "9".repeat(24) };
+  assert.equal(fallbackDraft("paid Bela 100", stranger).kind, "expense");
+  assert.equal(fallbackDraft("I paid Bela 100", stranger).kind, "expense");
+  assert.equal(fallbackDraft("Chirag paid Bela 100", stranger).kind, "payment", "two named members still make a payment");
 });

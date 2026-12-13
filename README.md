@@ -20,7 +20,8 @@ The project is being built from the inside out. The first pieces are the parts t
 | Accounts: registration, login and logout, groups that belong to their members, access checks on every route | Done |
 | Group lifecycle: leaving a group, the leader removing a member or adding one back, taking a group off one's list, deleting a group | Done |
 | AI-assisted expense entry: a category suggested for each expense and "quick add" from a sentence, using an optional local language model (Ollama) with a plain-rule fallback | Done |
-| Deployment: the server also serves the built web client, security headers, a request log, settings for a hosted database, proxy and language model, a deployment guide and an outside check (smoke test) | Prepared and tested locally; not yet deployed |
+| Deployment: the server also serves the built web client, security headers, a request log, settings for a hosted database, proxy and language model, a deployment guide and an outside check (smoke test) | Done; deployed on free hosting (see [deployment](docs/deployment.md) for how and what its limits are) |
+| Quick add understands a payment between two people ("Dev paid me 1000") and opens the payment form filled in | Done |
 
 ## Requirements
 

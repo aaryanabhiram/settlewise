@@ -1,8 +1,11 @@
 // Turning a sentence ("dinner 900 with Bela, Dev paid") into a DRAFT expense for the form.
 // Pure functions, no model and no database here.
 //
-// A draft is only a proposal: { description, amountText, payerId, participantIds, category,
-// notes, source }. Nothing in it is saved; the person looks at the filled-in form and decides.
+// A draft is only a proposal. There are two kinds. An EXPENSE draft is { kind: "expense",
+// description, amountText, payerId, participantIds, category, notes, source }. A PAYMENT draft is
+// for a sentence like "Dhanush paid me 1000" (one person giving money to another, which is not a
+// shared expense): { kind: "payment", amountText, fromMemberId, toMemberId, notes, source }.
+// Nothing in a draft is saved; the person looks at the filled-in form and decides.
 // The model's answer is never trusted: every part of it is checked or mapped onto what the
 // group really has (the amount with the money rules, names with the group's members, the
 // category with the fixed list), and whatever cannot be used is left empty and explained in
@@ -77,11 +80,57 @@ function inMemberOrder(members, ids) {
   return members.filter((member) => ids.has(member.id)).map((member) => member.id);
 }
 
-// The draft for the model's `answer` (an object with description, amount, payer, participants
-// and category), or null if the answer is not an object at all.
+// The draft for a payment the model described (payer = who paid, recipient = who received it).
+// A person that cannot be worked out is left empty (null) with a note; the form then asks for it.
+function interpretPayment(answer, { members, meId }) {
+  const notes = [];
+
+  const amountText = cleanAmount(answer.amount);
+  if (amountText === null) {
+    notes.push("The amount could not be read: type it in.");
+  }
+
+  // The person named in `field` (answer.payer or answer.recipient) as a member id, or null.
+  function party(field, whatTheyDid) {
+    const name = typeof answer[field] === "string" ? answer[field].trim() : "";
+    if (name === "") {
+      if (field === "payer") {
+        return meId; // nobody named as the payer: the person writing
+      }
+      notes.push(`It is not clear who ${whatTheyDid}: choose who.`);
+      return null;
+    }
+    if (EVERYONE_WORDS.has(lettersAndDigits(name))) {
+      notes.push(`It is not clear who ${whatTheyDid}: choose who.`);
+      return null;
+    }
+    const member = findMember(name, members, meId);
+    if (member === null) {
+      notes.push(`"${name.slice(0, 40)}" is not in the group: choose who ${whatTheyDid}.`);
+      return null;
+    }
+    return member.id;
+  }
+
+  const fromMemberId = party("payer", "paid");
+  let toMemberId = party("recipient", "was paid");
+  if (fromMemberId !== null && fromMemberId === toMemberId) {
+    notes.push("A payment needs two different people: choose who was paid.");
+    toMemberId = null;
+  }
+
+  return { kind: "payment", amountText: amountText ?? "", fromMemberId, toMemberId, notes, source: "model" };
+}
+
+// The draft for the model's `answer` (an object with kind, description, amount, payer, recipient,
+// participants and category), or null if the answer is not an object at all. An answer whose
+// kind is "payment" gives a payment draft; anything else gives an expense draft.
 export function interpretDraft(answer, { members, meId }) {
   if (answer === null || typeof answer !== "object" || Array.isArray(answer)) {
     return null;
+  }
+  if (answer.kind === "payment") {
+    return interpretPayment(answer, { members, meId });
   }
   const notes = [];
 
@@ -129,22 +178,79 @@ export function interpretDraft(answer, { members, meId }) {
 
   const category = normalizeCategory(answer.category) ?? categoryByKeywords(description);
 
-  return { description, amountText: amountText ?? "", payerId, participantIds, category, notes, source: "model" };
+  return { kind: "expense", description, amountText: amountText ?? "", payerId, participantIds, category, notes, source: "model" };
+}
+
+// ----- payments, in plain rules -----
+
+const PAYMENT_VERBS = "paid|gave|sent|returned|repaid|transferred";
+
+function escapeForRegex(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+// A pattern (source text) that matches any way the sentence may name a person: a member's name, the
+// first word of a longer name when that is unambiguous, or "me" / "I" / "myself". Longer first,
+// so "Dev Patel" is tried before "Dev".
+function personPattern(members) {
+  const names = ["me", "i", "myself"];
+  for (const member of members) {
+    names.push(member.name);
+    const first = uniqueFirstName(member, members);
+    if (first !== null) {
+      names.push(first);
+    }
+  }
+  return names
+    .sort((a, b) => b.length - a.length)
+    .map(escapeForRegex)
+    .join("|");
+}
+
+// Reads "Dhanush paid me 1000", "Bela paid me back 500", "I gave Dev 200", "paid Bela 300" as a
+// payment between two members. Only when the sentence names both people (the person who paid
+// may be left out: then it is the person writing) and the verb is followed directly by the person
+// who got the money; "paid for dinner" or "Bela's share" are not payments. Returns the payment
+// draft, or null if the sentence does not read like one.
+function paymentFromSentence(text, { members, meId }) {
+  if (meId === null) {
+    return null;
+  }
+  const person = personPattern(members);
+  const pattern = new RegExp(
+    `^\\s*(?:(?<from>${person})\\s+)?(?:${PAYMENT_VERBS})\\s+(?<to>${person})(?![\\p{L}\\p{N}])(?!['\u2019]s\\b)`,
+    "iu",
+  );
+  const match = pattern.exec(text);
+  if (match === null) {
+    return null;
+  }
+  const from = match.groups.from === undefined ? members.find((member) => member.id === meId) : findMember(match.groups.from, members, meId);
+  const to = findMember(match.groups.to, members, meId);
+  if (from === undefined || from === null || to === null || from.id === to.id) {
+    return null;
+  }
+
+  const notes = ["Drafted without the AI model: check every field."];
+  const amount = firstAmount(text);
+  if (amount.amountText === null) {
+    notes.push("The amount could not be read: type it in.");
+  }
+  return { kind: "payment", amountText: amount.amountText ?? "", fromMemberId: from.id, toMemberId: to.id, notes, source: "fallback" };
 }
 
 // The draft when no model answered: the first number in the sentence is the amount, the rest
 // (without it) is the description, the people the sentence names (with the person asking) share
 // it, and everybody does if it names nobody. Cruder than the model, and it says so.
 export function fallbackDraft(text, { members, meId }) {
+  const payment = paymentFromSentence(text, { members, meId });
+  if (payment !== null) {
+    return payment;
+  }
+
   const notes = ["Drafted without the AI model: check every field."];
 
-  const numberMatch = /(?:₹|\b(?:rs\.?|inr))?\s*(\d[\d,]*(?:\.\d{1,2})?)/i.exec(text);
-  let amountText = null;
-  let rest = text;
-  if (numberMatch !== null) {
-    amountText = cleanAmount(numberMatch[1]);
-    rest = text.replace(numberMatch[0], " ");
-  }
+  const { amountText, rest } = firstAmount(text);
   if (amountText === null) {
     notes.push("The amount could not be read: type it in.");
   }
@@ -168,6 +274,7 @@ export function fallbackDraft(text, { members, meId }) {
 
   return {
     description,
+    kind: "expense",
     amountText: amountText ?? "",
     payerId: meId,
     participantIds,
@@ -175,4 +282,14 @@ export function fallbackDraft(text, { members, meId }) {
     notes,
     source: "fallback",
   };
+}
+
+// The first number in a sentence as an amount ("900", "1200.50"; amountText is null when there is
+// none or it is not usable) and the sentence without that number.
+function firstAmount(text) {
+  const numberMatch = /(?:₹|\b(?:rs\.?|inr))?\s*(\d[\d,]*(?:\.\d{1,2})?)/i.exec(text);
+  if (numberMatch === null) {
+    return { amountText: null, rest: text };
+  }
+  return { amountText: cleanAmount(numberMatch[1]), rest: text.replace(numberMatch[0], " ") };
 }

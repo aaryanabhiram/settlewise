@@ -209,3 +209,17 @@ test("a group that cannot be deleted at the end is reported", async () => {
   assert.equal(result.passed, false);
   assert.match(failedStep(result).name, /clean-up/);
 });
+
+test("a draft that is not an expense is reported by the draft step", async () => {
+  const result = await runWithTweak(async (url, options, real) => {
+    if (url.endsWith("/suggestions/draft")) {
+      const response = await real(url);
+      const body = await response.json();
+      return copyWith(response, { body: JSON.stringify({ ...body, kind: "payment" }) });
+    }
+    return undefined;
+  });
+  assert.equal(result.passed, false);
+  assert.match(failedStep(result).name, /draft/);
+  assert.match(failedStep(result).detail, /not an expense/);
+});

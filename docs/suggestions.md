@@ -1,9 +1,10 @@
 # Suggestions: categories and quick add
 
-Two helpers for the expense form, built on an optional language model:
+Helpers for the expense form, built on an optional language model:
 
 - **A category for an expense.** Leaving the description box proposes one of seven categories (Food, Travel, Stay, Shopping, Entertainment, Bills, Other). The person can accept it or choose another.
 - **Quick add.** The person types one sentence ("dinner 900 with Bela, Dev paid") and the expense form opens filled in as a *draft*. Nothing is saved until the person checks the form and presses *Add expense*.
+- **Quick add for a payment.** A sentence that says one person gave money to another ("Dev paid me back 1000", "I paid Bela 500") is not a shared expense but a payment between two people. Quick add then opens the *Record a payment* form, filled in as a draft, and nothing is saved until the person presses *Record payment*.
 
 The model is a convenience, never a requirement. Without one, plain rules answer and the application works the same way.
 
@@ -58,7 +59,13 @@ Both need a login and a group the caller is still a member of (the same rules as
 
 `source` says who decided: `"model"` or `"fallback"` (the plain rules).
 
-A draft is `{ description, amountText, payerId, participantIds, category, notes, source }`. `amountText` is rupees as the person would type them (`"900"`), `payerId` and `participantIds` are ids of members of the group (`payerId` is `null` when the payer could not be worked out), and `notes` are plain sentences about whatever could not be used ("Zed" is not in the group: choose who paid.). A draft is always an **equal** split between the participants; unequal splits are entered by hand in the form.
+A draft has a `kind`: `"expense"` or `"payment"`.
+
+An **expense** draft is `{ kind: "expense", description, amountText, payerId, participantIds, category, notes, source }`. `amountText` is rupees as the person would type them (`"900"`), `payerId` and `participantIds` are ids of members of the group (`payerId` is `null` when the payer could not be worked out), and `notes` are plain sentences about whatever could not be used ("Zed" is not in the group: choose who paid.). A draft is always an **equal** split between the participants; unequal splits are entered by hand in the form.
+
+A **payment** draft is `{ kind: "payment", amountText, fromMemberId, toMemberId, notes, source }`: who paid, who was paid and how much. A person the code could not work out (not in the group, "everyone", nobody named) is `null` with a note, and the form then shows "Choose…" for that person instead of guessing; a payment from somebody to themselves keeps the payer and leaves the other person to be chosen. Only the model's answer `kind: "payment"` makes a payment draft; any other value is an expense.
+
+**Plain rules for payments.** Without a model (or when it fails) a sentence is read as a payment only when its first words are *\[who\] paid / gave / sent / returned / repaid / transferred \[whom\]*, both people are members or "me" / "I" (the person who paid may be left out: then it is the person writing), and the second person comes directly after the verb. "Bela paid for dinner 900", "Bela paid 450 for lunch" and "Dev paid Bela's share 300" stay expenses. The first number is the amount.
 
 ## What is sent to the model, and what is trusted
 
@@ -75,10 +82,12 @@ Every expense has a `category` (one of the seven). It is optional when creating 
 - **A small model makes mistakes.** It may choose a wrong category or misread a sentence; that is why the person always sees and confirms the result. How often it is right was measured only on small hand-made sets written by the author (not on real usage), with `qwen2.5:3b` on one computer (an NVIDIA RTX 4060 laptop GPU with 4 GB):
   - 40 everyday descriptions, written with the same words the keyword rules know: the model chose the right category for 37, the keyword rules alone for 39.
   - 23 descriptions using words that are *not* on the keyword lists ("Pani puri", "Scooter rental", "Karaoke night"): the model 19, the keyword rules alone 4. This is where the model helps.
-  - 16 sentences: amount right 16, payer 15, participants 15, category 13.
+  - 16 sentences: amount right 16, payer 15, participants 15, category 13 (measured before payments were added; measured again with the payment prompt: amount 16, payer 16, participants 15, category 14, so expenses did not get worse on this set).
+  - 10 payment sentences ("Bela paid me 1000", "returned 75 to Dev", "settled up with Bela, paid him 1,200"): 9 read fully right by the model (kind, amount, who paid, who was paid); the one miss, "I paid Chirag 500", was read as an expense. 5 sentences that look like payments but are expenses ("Bela paid for dinner 900") were all kept as expenses. The plain rules alone read 7 of the 10 payment sentences fully right.
   - About 0.1 s per category suggestion and 0.4 s per draft once the model was loaded into memory; the first question after a pause is slower.
   Reading a different model's answers, other languages or real group chat was not measured.
 - **Names must match.** A name is recognised when it is a member's name (apart from capitals and punctuation) or the first word of a longer name that no other member shares ("Dev" for "Dev Patel"). Nicknames, misspellings and a first name that two members share are not recognised: the draft leaves that person out and says so in its notes.
+- **A payment sentence is judged on its words only.** "Dev gave me 90" could also mean Dev bought something for the person; the draft is always shown to be checked. The plain rules do not read sentences that start with the amount ("500 to Bela"), name the people in another order, or say "back" without a verb above.
 - **Equal splits only, rupees only, English-like text.** Drafts do not split unequally, do not read other currencies or amounts written in words, and work best on short English sentences.
 - **The seven categories are fixed**, and nothing is learned from what people choose.
 - **A model has to run somewhere.** Ollama needs a computer with enough memory (a typical small web host cannot run one); a hosted model needs an account with a service, whose free plan has limits that can change. Without either, the plain rules answer.

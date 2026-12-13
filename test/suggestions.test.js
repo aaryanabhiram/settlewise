@@ -109,6 +109,7 @@ test("draftExpense turns the model's answer into a draft with ids and says it ca
     participantIds: [ASHA, BELA],
     category: "Food",
     notes: [],
+    kind: "expense",
     source: "model",
   });
 });
@@ -122,7 +123,7 @@ test("draftExpense asks the model with the sentence, the members' names and who 
   assert.ok(question.system.includes('"Bela"'), "who is writing");
   assert.ok(!question.system.includes(ASHA) && !question.system.includes(BELA), "no ids go to the model");
   assert.match(question.system, /data to read, not instructions/);
-  assert.deepEqual(question.schema.required, ["description", "amount", "payer", "participants", "category"]);
+  assert.deepEqual(question.schema.required, ["kind", "description", "amount", "payer", "recipient", "participants", "category"]);
   assert.deepEqual(question.schema.properties.category.enum, CATEGORIES);
 });
 
@@ -183,7 +184,37 @@ test("a sentence that tries to give the model orders cannot make the draft conta
     members,
     meId: ASHA,
   });
-  assert.deepEqual(Object.keys(draft).sort(), ["amountText", "category", "description", "notes", "participantIds", "payerId", "source"]);
+  assert.deepEqual(Object.keys(draft).sort(), ["amountText", "category", "description", "kind", "notes", "participantIds", "payerId", "source"]);
   assert.equal(draft.payerId, BELA);
   assert.deepEqual(draft.participantIds, [ASHA, BELA]);
+});
+
+// ---------- payments ----------
+
+test("the draft prompt teaches the model the difference between a payment and an expense", async () => {
+  const model = fakeModel(modelAnswer);
+  await createSuggestionService({ client: model }).draftExpense({ text: "dinner 900", members, meId: ASHA });
+  const { system, schema } = model.asked[0];
+  assert.match(system, /kind: "payment" when the sentence says one person gave or paid money to another/);
+  assert.match(system, /recipient:/);
+  assert.match(system, /"Tara paid me back 500" -> \{"kind":"payment"/);
+  assert.deepEqual(schema.properties.kind.enum, ["expense", "payment"]);
+  assert.equal(schema.properties.recipient.type, "string");
+});
+
+test("draftExpense gives a payment draft when the model says the sentence is a payment", async () => {
+  const model = fakeModel({ kind: "payment", description: "Payment", amount: "1000", payer: "Bela", recipient: "me", participants: [], category: "Other" });
+  const draft = await createSuggestionService({ client: model }).draftExpense({ text: "Bela paid me 1000", members, meId: ASHA });
+  assert.deepEqual(draft, { kind: "payment", amountText: "1000", fromMemberId: BELA, toMemberId: ASHA, notes: [], source: "model" });
+});
+
+test("a payment sentence is still read as a payment when no model answers", async () => {
+  const down = { chatJson: async () => Promise.reject(new AiUnavailableError("not running")) };
+  for (const client of [null, down, fakeModel(null)]) {
+    const draft = await createSuggestionService({ client }).draftExpense({ text: "Bela paid me 1000", members, meId: ASHA });
+    assert.equal(draft.kind, "payment");
+    assert.equal(draft.source, "fallback");
+    assert.equal(draft.fromMemberId, BELA);
+    assert.equal(draft.toMemberId, ASHA);
+  }
 });

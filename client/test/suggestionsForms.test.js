@@ -1,7 +1,7 @@
 // The category and draft parts of the form library, and the API client's two suggestion methods.
 
 import { describe, test, expect, vi } from "vitest";
-import { emptyExpenseForm, formFromDraft, formFromExpense, buildExpensePayload } from "../src/lib/forms.js";
+import { emptyExpenseForm, formFromDraft, formFromExpense, formFromPaymentDraft, buildExpensePayload, buildSettlementPayload } from "../src/lib/forms.js";
 import { createApiClient } from "../src/api/client.js";
 import { CATEGORIES } from "../../src/categories.js";
 
@@ -150,5 +150,33 @@ describe("suggestion requests", () => {
       code: "rate_limited",
       message: "too many suggestions; wait a moment and try again",
     });
+  });
+});
+
+// ---------- payment drafts ----------
+
+describe("formFromPaymentDraft", () => {
+  const members = [
+    { id: "a".repeat(24), name: "Asha" },
+    { id: "b".repeat(24), name: "Bela" },
+  ];
+
+  test("fills who paid, who was paid and the amount", () => {
+    expect(formFromPaymentDraft({ kind: "payment", amountText: "250.50", fromMemberId: members[1].id, toMemberId: members[0].id }, members)).toEqual({
+      fromMemberId: members[1].id,
+      toMemberId: members[0].id,
+      amountText: "250.50",
+    });
+  });
+
+  test("leaves a person empty when the draft has none or the id is not a member", () => {
+    const form = formFromPaymentDraft({ kind: "payment", amountText: "", fromMemberId: null, toMemberId: "9".repeat(24) }, members);
+    expect(form).toEqual({ fromMemberId: "", toMemberId: "", amountText: "" });
+  });
+
+  test("a form built from a payment draft can be turned into the payload the API wants", () => {
+    const form = formFromPaymentDraft({ kind: "payment", amountText: "10", fromMemberId: members[0].id, toMemberId: members[1].id }, members);
+    expect(buildSettlementPayload(form, members)).toEqual({ ok: true, payload: { fromMemberId: members[0].id, toMemberId: members[1].id, amountPaise: 1000 } });
+    expect(buildSettlementPayload({ ...form, toMemberId: "" }, members).ok).toBe(false);
   });
 });

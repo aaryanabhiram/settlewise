@@ -146,6 +146,7 @@ export async function runSmokeTest({ baseUrl, requireModel = false, log = () => 
     ["suggestion: a draft expense", async () => {
       const response = await send("POST", `/groups/${context.groupId}/suggestions/draft`, { body: { text: "lunch 450 with Guest" } });
       expect(response.status === 200, `answered ${response.status}`);
+      expect(response.json.kind === "expense", `the draft is a ${response.json.kind}, not an expense`);
       expect(response.json.amountText === "450", `amount was ${JSON.stringify(response.json.amountText)}`);
       expect(response.json.participantIds.includes(context.guest.id), "the guest is not in the draft");
       expect(!requireModel || response.json.source === "model", `the answer came from ${response.json.source}, not from the model`);

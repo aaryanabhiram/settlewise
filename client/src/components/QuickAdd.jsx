@@ -1,6 +1,7 @@
-// "Quick add": the person types one sentence ("dinner 900 with Bela, Dev paid") and gets the
-// expense form filled in as a draft. Nothing is saved here; the draft only opens the form, which
-// the person checks and submits as usual.
+// "Quick add": the person types one sentence ("dinner 900 with Bela, Dev paid", or "Dev paid me
+// 1000") and gets the expense form, or for a payment between two people the payment form, filled
+// in as a draft. Nothing is saved here; the draft only opens a form, which the person checks and
+// submits as usual.
 
 import { useId, useState } from "react";
 import { useApi } from "../ApiContext.js";
@@ -27,7 +28,7 @@ export default function QuickAdd({ group, onDraft }) {
 
   return (
     <form onSubmit={handleSubmit} className="inline-form quick-add" aria-label="Quick add">
-      <label htmlFor={`${uid}-sentence`}>Describe an expense in a sentence</label>
+      <label htmlFor={`${uid}-sentence`}>Describe an expense or a payment in a sentence</label>
       <input
         id={`${uid}-sentence`}
         value={text}
@@ -36,7 +37,7 @@ export default function QuickAdd({ group, onDraft }) {
         onChange={(event) => setText(event.target.value)}
       />
       <button type="submit" disabled={action.busy || text.trim() === ""}>
-        {action.busy ? "Drafting…" : "Draft expense"}
+        {action.busy ? "Drafting…" : "Draft it"}
       </button>
       <ErrorBanner error={action.error} />
     </form>

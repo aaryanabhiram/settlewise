@@ -12,11 +12,14 @@ import Avatar from "./Avatar.jsx";
 import ConfirmButton from "./ConfirmButton.jsx";
 import ErrorBanner, { ProblemList } from "./ErrorBanner.jsx";
 
-function SettlementForm({ group, onRecorded, onCancel }) {
+// The form for recording one payment. `initialForm` fills it in (a payment drafted from a sentence);
+// without it the form starts as usual. A select whose value is empty shows "Choose…", so a person
+// the draft could not work out is never silently replaced by the first member of the list.
+export function SettlementForm({ group, initialForm, onRecorded, onCancel }) {
   const api = useApi();
   const uid = useId();
   const members = membersStillIn(group);
-  const [form, setForm] = useState(emptySettlementForm(members));
+  const [form, setForm] = useState(initialForm ?? emptySettlementForm(members));
   const [problems, setProblems] = useState([]);
   const action = useAction();
 
@@ -34,24 +37,31 @@ function SettlementForm({ group, onRecorded, onCancel }) {
     }
   }
 
-  const memberOptions = members.map((member) => (
-    <option key={member.id} value={member.id}>
-      {member.name}
-    </option>
-  ));
+  const memberOptions = (value) => [
+    value === "" ? (
+      <option key="choose" value="" disabled>
+        Choose…
+      </option>
+    ) : null,
+    ...members.map((member) => (
+      <option key={member.id} value={member.id}>
+        {member.name}
+      </option>
+    )),
+  ];
 
   return (
     <form onSubmit={handleSubmit} className="card" aria-label="Record a payment">
       <div className="field">
         <label htmlFor={`${uid}-from`}>From</label>
         <select id={`${uid}-from`} value={form.fromMemberId} onChange={(event) => setForm({ ...form, fromMemberId: event.target.value })}>
-          {memberOptions}
+          {memberOptions(form.fromMemberId)}
         </select>
       </div>
       <div className="field">
         <label htmlFor={`${uid}-to`}>To</label>
         <select id={`${uid}-to`} value={form.toMemberId} onChange={(event) => setForm({ ...form, toMemberId: event.target.value })}>
-          {memberOptions}
+          {memberOptions(form.toMemberId)}
         </select>
       </div>
       <div className="field">

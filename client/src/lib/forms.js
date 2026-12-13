@@ -176,6 +176,18 @@ export function emptySettlementForm(members) {
   };
 }
 
+// A payment draft from the API (see api/client.js, draftExpense: { kind: "payment", amountText,
+// fromMemberId, toMemberId }) -> the settlement form's state. A person the draft could not work
+// out (null) or that is not among `members` stays empty, so the form asks instead of guessing.
+export function formFromPaymentDraft(draft, members) {
+  const memberIds = members.map((member) => member.id);
+  return {
+    fromMemberId: memberIds.includes(draft.fromMemberId) ? draft.fromMemberId : "",
+    toMemberId: memberIds.includes(draft.toMemberId) ? draft.toMemberId : "",
+    amountText: draft.amountText,
+  };
+}
+
 export function buildSettlementPayload(form, members) {
   const errors = [];
   const known = (id) => members.some((member) => member.id === id);

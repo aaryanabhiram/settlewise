@@ -131,7 +131,7 @@ Settlements are never edited; a mistaken one is voided and, if needed, recorded 
 | Method and path | Body | Success |
 |---|---|---|
 | `POST /groups/{groupId}/suggestions/category` | `{ "description": "Dinner at Zomato" }` | `200 { "category": "Food", "source": "model" }` |
-| `POST /groups/{groupId}/suggestions/draft` | `{ "text": "dinner 900 with Bela" }` | `200`, a draft expense for the form: `{ description, amountText, payerId, participantIds, category, notes, source }`; nothing is saved |
+| `POST /groups/{groupId}/suggestions/draft` | `{ "text": "dinner 900 with Bela" }` | `200`, a draft with a `kind`: an expense `{ kind: "expense", description, amountText, payerId, participantIds, category, notes, source }`, or, for a sentence about one person paying another, a payment `{ kind: "payment", amountText, fromMemberId, toMemberId, notes, source }`; nothing is saved |
 
 Both need a member who is still in the group, and share a limit of 20 requests a minute per user (`429`). `source` is `"model"` or `"fallback"`. What is sent to the model, what is checked and what happens when it fails are in [suggestions.md](suggestions.md).
 
